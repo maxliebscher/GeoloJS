@@ -16,6 +16,7 @@ export {visibleIndices} from './buried.js'
 export * from './contact.js'
 export * from './plan.js'
 export {auditMesh} from './landscaping-field.js'
+export {createHeightfieldKernelAdapter} from './felden-kernels.js'
 const tiers=['near','mid','far']
 
 export function batch(parts) {
