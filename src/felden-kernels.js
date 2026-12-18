@@ -62,6 +62,28 @@ export function createHeightfieldKernelAdapter(kernels) {
             : new Float32Array(rawNormals?.normals ?? rawNormals)
 
       return { heights, normals, width, height }
+    },
+
+    /**
+     * Run optional hydraulic erosion on a heightfield Float32Array in place.
+     *
+     * @param {Float32Array} heights
+     * @param {number} width
+     * @param {number} height
+     * @param {object} [opts]
+     * @returns {Float32Array} heights
+     */
+    erode(heights, width, height, opts = {}) {
+      if (typeof kernels.hydraulicErosion !== 'function') {
+        throw new Error(
+          'hydraulicErosion kernel is not available on the provided kernels object'
+        )
+      }
+      if (!Number.isInteger(width) || width < 2 || !Number.isInteger(height) || height < 2) {
+        throw new RangeError('width and height must be integers >= 2')
+      }
+      kernels.hydraulicErosion(heights, width, height, opts)
+      return heights
     }
   }
 }
