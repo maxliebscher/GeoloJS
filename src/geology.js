@@ -21,6 +21,7 @@ export const lithologies = {
 
 // Stable across ordering, streaming boundaries and changes to other channels.
 export function stream(seed,id,channel) {
+  if(!Number.isFinite(seed))throw RangeError('seed must be finite')
   let s=2166136261
   for(const c of JSON.stringify([seed,id,channel])) s=Math.imul(s^c.charCodeAt(0),16777619)
   return () => {
@@ -74,6 +75,7 @@ function mineral(x,h,z) {
 // `pigment` holds linear RGB factors per vertex. Formations use it for beds,
 // crack fillings and weathering that belong to one place on the body.
 export function finish({positions:p,indices:i,rockPositions:q=p,pigment},rock='sandstone',tint=1) {
+  if(!Number.isFinite(tint)||!Number.isFinite(Math.fround(tint)))throw RangeError('tint must be a finite Float32 value')
   const normals=new Float32Array(p.length), colors=new Float32Array(p.length)
   const {color}=lithologies[rock]
   for(let f=0;f<i.length;f+=3) {

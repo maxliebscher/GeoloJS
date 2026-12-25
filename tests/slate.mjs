@@ -80,7 +80,7 @@ test('a closed ring of points and many seeds stay finite',()=>{
 })
 
 test('invalid input is refused',()=>{
-  for(const o of [{path:[[0,0]]},{path:[[0,0],[0,0]]},{path:null},{lod:'huge'},{dip:[1,0,0]},{rough:2},{plate:0},{joint:0},{step:-1},{step:Infinity},{plate:Infinity},{joint:Infinity},{seed:NaN},{top:'high'},{top:()=>NaN}])
+  for(const o of [{path:[[0,0]]},{path:[[0,0],[0,0]]},{path:[[0,0],[1e100,0]]},{path:null},{lod:'huge'},{dip:[1,0,0]},{rough:2},{plate:0},{joint:0},{step:-1},{step:Infinity},{plate:Infinity},{joint:Infinity},{seed:NaN},{top:'high'},{top:()=>NaN},{top:1e100},{out:1e100}])
     assert.throws(()=>make(o),RangeError,JSON.stringify(o))
 })
 

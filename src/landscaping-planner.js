@@ -42,7 +42,9 @@ function buildArc(points, closed = false) {
       source[index].z - source[index - 1].z
     );
   }
-  return { points: source, cumulative, total: cumulative.at(-1) || 0, closed };
+  const total=cumulative.at(-1)||0
+  if(!Number.isFinite(total)||total>.22*10000)throw new RangeError('centerline must fit within 10000 samples at 0.22 m spacing')
+  return { points: source, cumulative, total, closed };
 }
 
 function sampleArc(arc, distance) {

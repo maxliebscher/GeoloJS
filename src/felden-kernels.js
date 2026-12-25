@@ -38,9 +38,11 @@ export function createHeightfieldKernelAdapter(kernels) {
       const height = options.height ?? 64
       const cellSize = options.cellSize ?? 1
 
-      if (!Number.isInteger(width) || width < 2 || !Number.isInteger(height) || height < 2) {
+      if (!Number.isSafeInteger(width) || width < 2 || !Number.isSafeInteger(height) || height < 2) {
         throw new RangeError('width and height must be integers >= 2')
       }
+      const samples=width*height
+      if(!Number.isSafeInteger(samples)||samples>1500000)throw new RangeError('width*height must be at most 1500000 samples')
       if (!Number.isFinite(cellSize) || cellSize <= 0) {
         throw new RangeError('cellSize must be a positive finite number')
       }

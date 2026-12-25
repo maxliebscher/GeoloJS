@@ -46,6 +46,7 @@ The counts are for seed 42. Fast cooling makes more and slimmer columns and can 
 - `compile` returns `colliders`, one convex prism per part with an XZ `footprint`, `bottom` and `top`. The prisms leave the tsingy passage free for a body of 0.3 m radius. They enclose undercuts, so use the mesh where a player should stand below a mushroom cap.
 - `formations` lists the kinds, forms, default sizes and process values. `processOf(kind, form)` names the control. `columnWidth(cooling)` gives the mean column width in metres.
 - Formations stand in the ground by `root` metres, 0.7 by default. Concretions and tufa lie loose and settle like other stones. Set `loose` to choose.
+- Formation size dimensions are positive and at most 32 m; the documented forms are smaller than 9 m.
 - Tufa is made for cascades and grottoes. `ledge` is a plate with drip stones below: give it `restOn` to lay it across other pieces. For upright pillars set `loose: false` and an `embed`. The pores darken the vertex colours, and the finest ones are drawn only at `near`.
 - `kind: 'drum'` on a piece makes a broken column segment. Set `pigment: [r, g, b]` on a piece to tint talus like its parent formation.
 
@@ -69,6 +70,7 @@ scene.add(mesh(face))
 - `dip` is the upward normal of the bedding. Use the same value for all faces of a site, so the beds run through.
 - `rough` is how unevenly the plates break off, `joint` scales the distance between the joints across them. `rough: .2, joint: 3` gives long, smooth slabs worn by feet and water.
 - `lod` sets the column width and plate thickness: 0.16 and 0.13 m near, 0.3 and 0.24 m mid, 0.6 and 0.48 m far. `step` and `plate` override them.
+- A face is limited to 4,096 path columns, 4,096 plate intervals and 50,000 column/interval intersections. Reduce `step` or `plate`, or split a longer face into sections.
 - The tiers share their beds, colours and mean outline. Single plates and peaks differ, so switch tiers at a distance.
 - `ledges` and `cracks` list places with a `position` and an outward `normal`, for ferns, grass and moss.
 - The surface is open at the back and below. Let it meet a wall or the ground there. It has no collider and does not go through `compile`.
@@ -212,13 +214,13 @@ const debris = talusFan({ id: 'fan', origin: [0, 0], length: 3, width: 4, count:
 
 The fan extends from its origin towards positive Z at zero yaw. A height grid steers fragments down the local slope. Each fragment carries a finite runout budget and can cross a small rise. The fan boundary, piece radius and exclusions constrain final placement. Without a grid the fan uses uniform area proposals. Pass the same grid to `compile` to settle the returned pieces.
 
-Use a stable ID for each independently editable section. Pass either a line or an `area` polygon and optionally an array of `exclude` polygons. Density is bounded by available space. Exclusions reserve the full piece radius. Lining stations specify the finished toe and crest, ordered with the exposed face to the left of the path in XZ. Supply matching end profiles at adjacent cuts. The road system owns alignment, width, profiles, slopes, drainage, compaction, intersections and exclusions. KonstruktJS owns placed masonry and paving.
+Use a stable ID for each independently editable section. Pass either a line or an `area` polygon and optionally an array of `exclude` polygons. Density is bounded by available space; an explicit `count` is limited to 10,000 pieces per section. Exclusions reserve the full piece radius. Lining stations specify the finished toe and crest, ordered with the exposed face to the left of the path in XZ. Supply matching end profiles at adjacent cuts. The road system owns alignment, width, profiles, slopes, drainage, compaction, intersections and exclusions. KonstruktJS owns placed masonry and paving.
 
 `update` returns changed IDs, removed IDs and a map of per-section results. Unchanged sections retain buffer identity. Section changes, nearby exclusion changes and local grid edits invalidate their affected batches. Replacements are staged before publication. Dispose old GPU resources in the host when replacing an entry. Use separate Corridor instances for independently streamed regions.
 
 Set `metresPerPixel` from the host camera. Smaller loose pieces become `fines` records with position, diameter, projected area, material and color. The optional `gravelTexture(fines, { rock, tile, resolution })` adapter creates a repeating mipmapped texture for the receiving surface. Match UVs to the tile size in metres. Use `gravelCoverage(fines, { origin: [0,0], span: [8,4], resolution: [512,256], rock })` for a single-channel mask at the original locations. Each grain contributes the area of its overlap with each texel, using an equal-area square. Coverage saturates at one. Use the same input near a tile edge on both sides. The caller owns memory limits, texture reuse and disposal.
 
-`gravelData(fines, { rock, seed, resolution, tile })` projects actual fractured chips into a periodic height field at three grain sizes. It returns linear RGBA albedo and tangent-space normal bytes without a renderer. `gravelMaps(data)` wraps those buffers as caller-owned Three.js textures. The example bakes one pair per rock type in a separate worker while the terrain loads.
+`gravelData(fines, { rock, seed, resolution, tile })` projects actual fractured chips into a periodic height field at three grain sizes. `resolution` ranges from 2 to 2,048. It returns linear RGBA albedo and tangent-space normal bytes without a renderer. `gravelMaps(data)` wraps those buffers as caller-owned Three.js textures. The example bakes one pair per rock type in a separate worker while the terrain loads. `gravelCoverage` accepts pixel dimensions whose product is at most 16,777,216.
 
 ## Three.js and workers
 

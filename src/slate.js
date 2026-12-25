@@ -29,6 +29,8 @@ function build({ path, foot, top, out, sheer, grid, thick, beds, rough, joint, s
   for (let i = 1; i < path.length; i++) at.push(at[i - 1] + Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]));
   const L = at.at(-1), m = Math.max(3, Math.round(L / grid)), dir = path.slice(1).map((p, i) => { const l = at[i + 1] - at[i]; return [(p[0] - path[i][0]) / l, (p[1] - path[i][1]) / l]; });
   const columns = [];
+  const columnCount=Math.max(3,Math.round(at.at(-1)/grid));
+  if(!Number.isSafeInteger(columnCount)||columnCount>4096)throw RangeError('path and step must produce at most 4096 columns');
   for (let i = 0; i <= m; i++) {
     const s = (i / m) * L; let k = 0; while (k < dir.length - 1 && at[k + 1] < s) k++;
     const f = s - at[k], x = path[k][0] + dir[k][0] * f, y = path[k][1] + dir[k][1] * f;
@@ -44,6 +46,9 @@ function build({ path, foot, top, out, sheer, grid, thick, beds, rough, joint, s
   let low = Infinity, high = -Infinity;
   for (const c of columns) { c.z1 = c.z0 + Math.max(0.15, (c.z1 - c.z0) * (0.62 + 0.38 * c.end) * (0.86 + 0.28 * noise(c.x * 0.9, c.y * 0.9 + 5))); c.b = lift(c); c.z1 = Math.max(c.z0 + 0.15, c.z1 + (h1(Math.floor((c.b + c.z1 * N[2]) / T / 2), 31) - 0.5) * Math.min(0.5, 0.3 * (c.z1 - c.z0))); low = Math.min(low, c.b + c.z0 * N[2]); high = Math.max(high, c.b + c.z1 * N[2]); }
   const k0 = Math.floor(low / T) - 1, k1 = Math.ceil(high / T) + 1, back = [0, 0.18, 0.45, 0.85, 1.35], ledges = [], cracks = [], pos = [];
+  const intervals=k1-k0;
+  if(!Number.isSafeInteger(k0)||!Number.isSafeInteger(k1)||intervals>4096)throw RangeError('foot and top must span at most 4096 plate intervals');
+  if(m*intervals>50000)throw RangeError('path and plate schedule must stay within 50000 column/plate intersections');
   const point = (c, z, k, tip) => {
     const t = (z - c.z0) / (c.z1 - c.z0), lean = c.out * (sheer ? 1 - 0.3 * t * t : 1 - 0.62 * t ** 1.5), w = c.x * dip[0] + c.y * dip[1] + z * dip[2] + 0.6 * (c.x * strike[0] + c.y * strike[1]);
     const d = lean + (reach(h1, noise, k, w, joint) - 0.5 + tip * 0.14) * rough * 1.5 * c.end; return [c.x + c.n[0] * d, c.y + c.n[1] * d, z, d];
@@ -78,7 +83,7 @@ function build({ path, foot, top, out, sheer, grid, thick, beds, rough, joint, s
 
 const DETAIL = { near: [0.16, 0.13], mid: [0.3, 0.24], far: [0.6, 0.48] };
 const number = (v) => typeof v === 'function' || Number.isFinite(v);
-const call = (v, name) => (...a) => { const r = typeof v === 'function' ? v(...a) : v; if (!Number.isFinite(r)) throw new RangeError(name + ' returned no number'); return r; };
+const call = (v, name) => (...a) => { const r = typeof v === 'function' ? v(...a) : v; if (!Number.isFinite(r) || !Number.isFinite(Math.fround(r))) throw new RangeError(name + ' must return a finite Float32 value'); return r; };
 // Grey, violet grey and brown grey beds
 const TINTS = [[0.150, 0.150, 0.158], [0.160, 0.132, 0.140], [0.185, 0.160, 0.128], [0.115, 0.118, 0.125]];
 
@@ -100,6 +105,7 @@ export function slateFace({ path, foot = 0, top = 2, out = 0.8, sheer = false, d
   });
   const n = raw.pos.length, positions = new Float32Array(n), normals = new Float32Array(n), colors = new Float32Array(n);
   for (let i = 0; i < n; i += 3) { positions[i] = raw.pos[i]; positions[i + 1] = raw.pos[i + 2]; positions[i + 2] = -raw.pos[i + 1]; }
+  if(!positions.every(Number.isFinite))throw RangeError('foot, top and out must produce finite Float32 geometry');
   for (let i = 0; i < n; i += 9) { // three corners of its own per face keep the broken edges sharp
     const [a, b, c] = [0, 3, 6].map((k) => positions.subarray(i + k, i + k + 3)), u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
     const m = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...m) || 1;

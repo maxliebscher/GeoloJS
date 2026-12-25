@@ -1,12 +1,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Worker} from 'node:worker_threads'
-import {compile,scatter,talusFan,Corridor,heightAt,stream,inside,auditMesh,lining,bed,finish,settle,sampleMask,gravelData,sandstonePores,elbeBed} from '../src/index.js'
-import {sandstonePoreTexture} from '../src/webgpu.js'
+import {compile,scatter,talusFan,Corridor,heightAt,stream,inside,auditMesh,lining,bed,finish,settle,fixedSurface,planSections,sampleMask,gravelData,sandstonePores,elbeBed,createHeightfieldKernelAdapter} from '../src/index.js'
+import {sandstonePoreTexture,stoneMaterial} from '../src/webgpu.js'
 import {GeologyWorker} from '../src/client.js'
 import {mesh,gravelTexture,gravelCoverage,gravelMaps} from '../src/three.js'
 import {makePlan} from '../demo/world.js'
 import {sharpFeatures,thinPatches} from './helpers/weathering.mjs'
+import {marchingTetrahedra,taubinSmooth} from '../src/landscaping-field.js'
+import {createSplineTerrainModifier} from '../src/landscaping-planner.js'
 
 const field=makePlan({view:'field',slope:'real',rock:'sandstone',seed:42,lod:'far'})
 test('Elbe sandstone uses a repeatable relief map and a gently dipping bed',()=>{
@@ -264,4 +266,41 @@ test('closed, outward-facing relief on an existing cut',()=>{
   assert.ok(a.signedVolume>0 && !a.boundaryEdges&&!a.degenerateTriangles&&!a.windingConflicts)
   assert.ok(colors.every(Number.isFinite)&&normals.every(Number.isFinite))
   assert.ok(Math.abs(bed(0,0,0)-bed(0,0,1e-6))<1e-6)
+})
+test('large numeric inputs fail before geometry or bucket loops become unbounded',()=>{
+  const stations=[{toe:[0,0,0],crest:[0,1,-1]},{toe:[2,0,0],crest:[2,1,-1]}]
+  const raw=lining({id:'probe',stations})
+  assert.throws(()=>finish(raw,'sandstone',NaN),/tint/)
+  assert.throws(()=>finish(raw,'sandstone',Infinity),/tint/)
+  assert.throws(()=>finish(raw,'sandstone',1e100),/tint/)
+  assert.throws(()=>lining({id:'probe',stations,depth:Infinity}),/depth/)
+  assert.throws(()=>lining(),/stations/)
+  assert.throws(()=>scatter(),/section object/)
+  assert.throws(()=>talusFan(),/fan object/)
+  assert.throws(()=>planSections(),/input object/)
+  assert.throws(()=>settle(),/geometry\.positions/)
+  assert.throws(()=>fixedSurface(),/positions, indices and a surface spec/)
+  assert.throws(()=>stream(NaN,'probe','probe'),/seed/)
+  assert.throws(()=>stoneMaterial('sandstone',{tile:0}),/tile/)
+  assert.throws(()=>stoneMaterial('sandstone',{strength:Infinity}),/strength/)
+  assert.throws(()=>stoneMaterial('sandstone',{waterline:NaN}),/waterline/)
+  assert.throws(()=>stoneMaterial('sandstone',{waterStage:1e100}),/waterStage/)
+  assert.throws(()=>stoneMaterial('sandstone',{moss:1.1}),/moss/)
+  assert.throws(()=>stoneMaterial('sandstone',{erosion:{strength:NaN}}),/erosion\.strength/)
+  assert.throws(()=>compile({pieces:[{id:'large',embed:1e100}]}),/embed/)
+  assert.throws(()=>compile({cellSize:'3'}),/cellSize/)
+  assert.throws(()=>scatter({id:'wide',line:[[0,0],[2,0]],width:1e100,count:1,diameter:[.1,.2]}),/safe spatial buckets/)
+  assert.throws(()=>talusFan({id:'long',origin:[0,0],length:1e100,width:1,count:1,diameter:[.1,.2]}),/safe spatial buckets/)
+  assert.throws(()=>scatter({id:'huge',line:[[0,0],[2,0]],count:1e12,diameter:[.1,.2]}),/count/)
+  assert.throws(()=>talusFan({id:'huge',origin:[0,0],length:2,width:1,count:1e12,diameter:[.1,.2]}),/count/)
+  assert.throws(()=>gravelData([{material:'sandstone',diameter:.1}],{resolution:1e12}),/resolution/)
+  assert.throws(()=>gravelCoverage([{material:'sandstone',x:0,z:0,area:.1}],{origin:[0,0],span:[1,1],resolution:[1e12,1]}),/pixels/)
+  assert.throws(()=>settle({positions:new Float32Array([0,0,0]),indices:new Uint16Array()},{yaw:NaN}),/yaw/)
+  assert.throws(()=>marchingTetrahedra({nx:1e12,ny:2,nz:2,cell:1,values:new Float32Array(27)}),/samples/)
+  assert.throws(()=>createSplineTerrainModifier([{x:0,z:0},{x:1e100,z:0}]),/10000 samples/)
+  const heightfield=createHeightfieldKernelAdapter({generateHeightfield:({width,height})=>new Float32Array(width*height),computeHeightfieldNormals:(h,w,ht)=>new Float32Array(w*ht*3)})
+  assert.throws(()=>heightfield.generateChunk({width:1e12,height:2}),/samples/)
+  const p=new Float32Array([0,0,0,1,0,0,0,1,0,0,0,1]),i=new Uint16Array([0,2,1,0,1,3,0,3,2,1,2,3])
+  assert.throws(()=>taubinSmooth(p,i,Infinity),/iterations/)
+  assert.throws(()=>taubinSmooth(p,i,1,1e100),/lambda/)
 })

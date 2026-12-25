@@ -5,7 +5,7 @@ import {lithologies,stream} from './geology.js'
 // fragment, maintaining angular faces and leaving sand between pieces.
 // Heights are measured in texels so the slopes do not depend on resolution.
 export function gravelData(fines,{seed=42,rock=fines[0]?.material??'sandstone',resolution=256,tile=1}={}) {
-  if(!(Number.isSafeInteger(resolution)&&resolution>=2&&tile>0&&Number.isFinite(tile)))throw RangeError('Invalid tile or resolution')
+  if(!(Number.isSafeInteger(resolution)&&resolution>=2&&resolution<=2048&&tile>0&&Number.isFinite(tile)))throw RangeError('resolution must be an integer from 2 to 2048 and tile must be positive finite')
   if(!Object.hasOwn(lithologies,rock))throw RangeError('Unknown rock')
   const n=resolution,count=n*n
   const samples=fines.filter(f=>f.material===rock).map(f=>f.diameter)

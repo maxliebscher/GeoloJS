@@ -46,6 +46,9 @@ test('seed, id and process change the shape. Equal input does not',()=>{
   assert.throws(()=>formation({kind:'geyser'}),RangeError)
   assert.throws(()=>formation({kind:'basalt',form:'spires'}),RangeError)
   assert.throws(()=>formation({size:[1,0,1]}),RangeError)
+  assert.throws(()=>formation({size:[1e12,1,1]}),/32 metres/)
+  assert.throws(()=>formation({seed:NaN}),/seed/)
+  assert.throws(()=>formation({root:1e100}),/root/)
   assert.throws(()=>formation({kind:'hoodoo',count:0}),RangeError)
 })
 
