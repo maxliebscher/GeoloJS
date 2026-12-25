@@ -48,7 +48,7 @@ function build({ path, foot, top, out, sheer, grid, thick, beds, rough, joint, s
   const k0 = Math.floor(low / T) - 1, k1 = Math.ceil(high / T) + 1, back = [0, 0.18, 0.45, 0.85, 1.35], ledges = [], cracks = [], pos = [];
   const intervals=k1-k0;
   if(!Number.isSafeInteger(k0)||!Number.isSafeInteger(k1)||intervals>4096)throw RangeError('foot and top must span at most 4096 plate intervals');
-  if(m*intervals>50000)throw RangeError('path and plate schedule must stay within 50000 column/plate intersections');
+  if(m*intervals>1000000)throw RangeError('path and plate schedule must stay within 1000000 column/plate intersections');
   const point = (c, z, k, tip) => {
     const t = (z - c.z0) / (c.z1 - c.z0), lean = c.out * (sheer ? 1 - 0.3 * t * t : 1 - 0.62 * t ** 1.5), w = c.x * dip[0] + c.y * dip[1] + z * dip[2] + 0.6 * (c.x * strike[0] + c.y * strike[1]);
     const d = lean + (reach(h1, noise, k, w, joint) - 0.5 + tip * 0.14) * rough * 1.5 * c.end; return [c.x + c.n[0] * d, c.y + c.n[1] * d, z, d];

@@ -89,3 +89,6 @@ test('the face goes straight into a Three.js geometry',()=>{
   assert.equal(g.attributes.position.count,3*face.triangles)
   assert.ok(g.attributes.color&&g.attributes.normal)
 })
+test('a cliff of 60 by 30 metres stays within the limits',()=>{
+  assert.ok(slateFace({path:[[0,0],[60,0]],foot:0,top:30,grid:.3}).triangles>0)
+})
