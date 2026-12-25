@@ -25,7 +25,7 @@ const reach = (h1, noise, k, w, joint) => {
 // Works in plan axes: x and y on the ground, z up. The open side lies to the right of the path.
 function build({ path, foot, top, out, sheer, grid, thick, beds, rough, joint, seed }) {
   const { h1, noise } = randomness(seed);
-  const N = unit(beds), strike = unit([N[1], -N[0], 0.001]), at = [0];
+  const N = unit(beds), across = Math.hypot(N[0], N[1]), strike = across > 1e-6 ? [N[1] / across, -N[0] / across, 0] : [1, 0, 0], at = [0];
   for (let i = 1; i < path.length; i++) at.push(at[i - 1] + Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]));
   const L = at.at(-1), m = Math.max(3, Math.round(L / grid)), dir = path.slice(1).map((p, i) => { const l = at[i + 1] - at[i]; return [(p[0] - path[i][0]) / l, (p[1] - path[i][1]) / l]; });
   const columns = [];
@@ -56,7 +56,7 @@ function build({ path, foot, top, out, sheer, grid, thick, beds, rough, joint, s
       if (e >= c.z1 && !top) top = r;
       if (e - a > 0.06 && a > c.z0 + 0.2 && i % 2) cracks.push([...point(c, a, k, 0).slice(0, 3), c.n, i]);
     }
-    const shelf = back.map((o, j) => { const d = (top ?? line.at(-1))[3] - o, z = c.z1 - (j ? 0.02 + 0.05 * j ** 1.6 - noise(c.x * 2 + j, c.y * 2) * 0.16 : 0.05); return [c.x + c.n[0] * d, c.y + c.n[1] * d, z]; });
+    const shelf = back.map((o, j) => { const d = (top ?? line.at(-1))[3] - o, z = c.z1 - (j ? 0.02 + 0.05 * j ** 1.6 - noise(c.x * 2 + j, c.y * 2) * 0.16 : 0); return [c.x + c.n[0] * d, c.y + c.n[1] * d, z]; });
     ledges.push([...shelf[1], c.n, i], [...shelf[2], c.n, i]);
     return [line, shelf];
   });
@@ -92,7 +92,7 @@ export function slateFace({ path, foot = 0, top = 2, out = 0.8, sheer = false, d
   if (dip?.length !== 3 || !dip.every(Number.isFinite) || !(dip[1] / Math.hypot(...dip) >= 0.2)) throw new RangeError('dip is the upward normal of the bedding');
   if (!(rough >= 0 && rough <= 1) || !Number.isFinite(seed)) throw new RangeError('Invalid roughness or seed');
   const grid = step ?? DETAIL[lod][0], thick = plate ?? DETAIL[lod][1];
-  if (!(grid > 0) || !(thick > 0) || !(joint > 0)) throw new RangeError('step, plate and joint are positive');
+  if (![grid, thick, joint].every((v) => Number.isFinite(v) && v > 0)) throw new RangeError('step, plate and joint must be finite and positive');
   const f = call(foot, 'foot'), t = call(top, 'top'), o = call(out, 'out');
   const raw = build({
     path: path.map(([x, z]) => [x, -z]), sheer, grid, thick, rough, joint, seed, beds: [dip[0], -dip[2], dip[1]],
