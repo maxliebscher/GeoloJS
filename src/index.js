@@ -45,7 +45,11 @@ export function batch(parts) {
 export function compile(input={}) {
   const {lod='near',seed=42,rock='sandstone',terrain,pieces=[],exclude=[],cellSize=Infinity,
     metresPerPixel=0,sections=[],revision=0}=input
-  if(!['near','mid','far'].includes(lod)||!(cellSize>0)) throw RangeError('Invalid tier or cell size')
+  if(!Number.isFinite(seed))throw RangeError('seed must be finite')
+  if(!Number.isSafeInteger(revision))throw RangeError('revision must be a safe integer')
+  if(!Number.isFinite(metresPerPixel)||metresPerPixel<0)throw RangeError('metresPerPixel must be finite and nonnegative')
+  if(!['near','mid','far'].includes(lod))throw RangeError('lod must be near, mid or far')
+  if(typeof cellSize!=='number'||!(cellSize>0))throw RangeError('cellSize must be a positive number or Infinity')
   for(const grid of new Set([terrain,...sections.map(s=>s.terrain)])) {
     if(!grid)continue
     if(isPatch(grid)){checkPatch(grid);continue}

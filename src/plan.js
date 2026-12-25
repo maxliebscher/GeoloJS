@@ -39,12 +39,14 @@ function lineSampler(line) {
 }
 
 export function scatter(section,world) {
-  return distribute(section,world)
+  return distribute(section,world??{})
 }
 
-function distribute(section,{seed=42,rock='sandstone',exclude=[]}={},proposal) {
+function distribute(section,world={},proposal) {
+  if(!section||typeof section!=='object')throw RangeError('scatter requires a section object')
+  const {seed=42,rock='sandstone',exclude=[]}=world??{}
   const {id,line,area,width=1,kind='field',diameter=[.27,.62],settings={}}=section
-  if(typeof id!=='string'||!id||!!line===!!area) throw TypeError('Give each section an id and one line or area')
+  if(typeof id!=='string'||!id||!!line===!!area) throw RangeError('section needs an id and exactly one line or area')
   if(!(width>0&&Number.isFinite(width)&&diameter[0]>0&&diameter[1]>=diameter[0]&&Number.isFinite(diameter[1]))) throw RangeError('Invalid width or diameter')
   if(area&&area.length<3)throw RangeError('A scatter area needs at least three points')
   if(!(line??area).every(p=>p.length===2&&p.every(Number.isFinite))) throw TypeError('Invalid XZ point')
@@ -52,7 +54,7 @@ function distribute(section,{seed=42,rock='sandstone',exclude=[]}={},proposal) {
   const xs=area?.map(p=>p[0]),zs=area?.map(p=>p[1])
   const [x0,z0,w,h]=area?[Math.min(...xs),Math.min(...zs),Math.max(...xs)-Math.min(...xs),Math.max(...zs)-Math.min(...zs)]:[]
   const count=section.count??Math.ceil((path?path.length*width:w*h)/(diameter[1]**2))
-  if(!Number.isSafeInteger(count)||count<0)throw RangeError('Invalid piece count')
+  if(!Number.isSafeInteger(count)||count<0||count>10000)throw RangeError('count must be a safe integer from 0 to 10000 per section')
   const result=[]
   const buckets=new Map(),cell=diameter[1]*1.6
   for(let j=0;j<count;j++) {
@@ -68,6 +70,7 @@ function distribute(section,{seed=42,rock='sandstone',exclude=[]}={},proposal) {
       if(area&&(!inside(x,z,area)||edgeDistance(x,z,area)<radius)) continue
       if(excluded(x,z,radius,exclude)) continue
       const u=Math.floor(x/cell),v=Math.floor(z/cell)
+      if(!Number.isSafeInteger(u)||!Number.isSafeInteger(v)||Math.abs(u)>Number.MAX_SAFE_INTEGER-2||Math.abs(v)>Number.MAX_SAFE_INTEGER-2)throw RangeError('section coordinates and width must fit safe spatial buckets')
       let blocked=false
       for(let a=u-1;a<=u+1&&!blocked;a++)for(let b=v-1;b<=v+1&&!blocked;b++)
         blocked=buckets.get(a+','+b)?.some(q=>(q.x-x)**2+(q.z-z)**2<(radius+q.radius)**2)??false
@@ -85,9 +88,13 @@ function distribute(section,{seed=42,rock='sandstone',exclude=[]}={},proposal) {
 // A caller owns the cache. Section IDs, not station numbers along the whole
 // route, determine random streams and invalidation boundaries.
 export function planSections(input,cache=new Map()) {
+  if(!input||typeof input!=='object')throw RangeError('planSections requires an input object')
+  if(!Array.isArray(input.sections??[]))throw RangeError('sections must be an array')
+  if(!(cache instanceof Map))throw RangeError('cache must be a Map')
   const {seed=42,rock='sandstone',exclude=[],sections=[]}=input
   const active=new Set(),changed=[],removed=[],pieces=[]
   for(const section of sections) {
+    if(!section||typeof section!=='object')throw RangeError('sections must contain section objects')
     const {id}=section
     if(active.has(id)) throw Error('Duplicate section '+id)
     active.add(id)
@@ -108,8 +115,14 @@ export function planSections(input,cache=new Map()) {
   return {pieces,changed,removed}
 }
 
-export function talusFan({id,origin:[x,z],length,width,yaw=0,...rest},world) {
+export function talusFan(fan,world) {
+  if(!fan||typeof fan!=='object')throw RangeError('talusFan requires a fan object')
+  const {id,origin,length,width,yaw=0,...rest}=fan
+  if(!Array.isArray(origin)||origin.length!==2||!origin.every(Number.isFinite))throw RangeError('origin must be a finite XZ pair')
+  if(typeof id!=='string'||!id)throw RangeError('id must be a non-empty string')
+  if(!Number.isFinite(yaw))throw RangeError('yaw must be finite')
   if(!(Number.isFinite(length)&&Number.isFinite(width)&&length>0&&width>0))throw RangeError('Invalid fan extent')
+  const [x,z]=origin
   const c=Math.cos(yaw),s=Math.sin(yaw)
   const area=[[-.12,0],[.12,0],[.5,.85],[.18,1],[-.3,.96],[-.5,.7]].map(([u,v])=>
     [x+c*u*width-s*v*length,z+s*u*width+c*v*length])
@@ -142,8 +155,13 @@ export function talusFan({id,origin:[x,z],length,width,yaw=0,...rest},world) {
 
 // A lining follows the supplied toe and crest (XYZ). No road profile is inferred.
 // The caller orders stations so that the exposed side is the left of the toe.
-export function lining({id,stations,depth=.24,seed=42}) {
-  if(stations.length<2||!(depth>0)) throw RangeError('Need two profiles and positive depth')
+export function lining(options={}) {
+  if(!options||typeof options!=='object')throw RangeError('lining requires an options object')
+  const {id,stations,depth=.24,seed=42}=options
+  if(!Array.isArray(stations)||stations.length<2)throw RangeError('stations must contain at least two profiles')
+  if(!stations.every(s=>s&&Array.isArray(s.toe)&&s.toe.length===3&&s.toe.every(Number.isFinite)&&Array.isArray(s.crest)&&s.crest.length===3&&s.crest.every(Number.isFinite)))throw RangeError('each station needs finite toe and crest XYZ points')
+  if(!(depth>0)||!Number.isFinite(depth)||!Number.isFinite(Math.fround(depth))) throw RangeError('depth must be positive and fit within the finite Float32 range')
+  if(!Number.isFinite(seed))throw RangeError('seed must be finite')
   const p=[],i=[],bands=8,N=2*(bands+1)
   const quad=(a,b,c,d)=>i.push(a,b,d,b,c,d)
   for(let j=0;j<stations.length;j++) {

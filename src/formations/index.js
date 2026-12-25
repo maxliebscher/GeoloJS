@@ -32,11 +32,12 @@ export function formation({kind='basalt',form,seed=42,id='formation',lod='near',
   if(!Object.hasOwn(type.forms,form))throw new RangeError('Unknown form of '+kind+': '+form)
   const level=TIERS.indexOf(lod)
   if(level<0)throw new RangeError('Unknown tier '+lod)
+  if(!Number.isFinite(seed))throw new RangeError('seed must be finite')
   const control=processOf(kind,form),process=rest[control]??type.value
   size??=type.forms[form].slice()
   if(!(process>=0&&process<=1))throw new RangeError(control+' ranges from 0 to 1')
-  if(!Array.isArray(size)||size.length!==3||!size.every(v=>Number.isFinite(v)&&v>0))throw new RangeError('Invalid formation size')
-  if(!(root>0)||!Number.isFinite(root)||!(Math.abs(bend)<=1))throw new RangeError('Invalid root depth or bend')
+  if(!Array.isArray(size)||size.length!==3||!size.every(v=>Number.isFinite(v)&&v>0&&v<=32))throw new RangeError('size dimensions must be positive and no greater than 32 metres')
+  if(!(root>0)||!Number.isFinite(root)||!Number.isFinite(Math.fround(root))||!(Math.abs(bend)<=1))throw new RangeError('root must be positive and fit within the finite Float32 range; bend must be from -1 to 1')
   if(count!==undefined&&!(Number.isSafeInteger(count)&&count>0&&count<=40))throw new RangeError('Invalid tower count')
   const shape=type.build({seed,id,level,form,size,root,bend,count,[control]:process}).build()
   return describe(shape,{kind,form,rock:type.rock,seed,lod,size,[control]:process})
@@ -46,7 +47,7 @@ function describe(shape,info) {
   const {positions:p,indices}=shape
   const min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity]
   for(let k=0;k<p.length;k++){min[k%3]=Math.min(min[k%3],p[k]);max[k%3]=Math.max(max[k%3],p[k])}
-  if(!min.concat(max).every(Number.isFinite)||p.some(v=>v!==v))throw Error('Formation has undefined positions: '+info.kind+' '+info.form)
+  if(!min.concat(max).every(Number.isFinite)||p.some(v=>!Number.isFinite(v)))throw RangeError('size and root must produce finite Float32 positions for '+info.kind+' '+info.form)
   const audit=auditMesh(p,indices)
   if(audit.boundaryEdges||audit.windingConflicts||audit.signedVolume<=0)throw Error('Formation topology audit failed for '+info.kind+' '+info.form+' seed '+info.seed)
   return {...shape,...info,bounds:{min,max},audit,triangles:indices.length/3}

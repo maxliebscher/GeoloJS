@@ -278,6 +278,8 @@ function sweptTerrainBounds(p,spec,limit) {
 
 function settlePose(geometry,spec,grid,parents,context,trial=false) {
   const {positions:p,indices}=geometry,{x=0,z=0,yaw=0,tilt=0,embed=0}=spec
+  for(const [name,value] of [['x',x],['z',z],['embed',embed]])
+    if(!Number.isFinite(value)||!Number.isFinite(Math.fround(value)))throw RangeError(name+' must fit within the finite Float32 range')
   const c=Math.cos(yaw),s=Math.sin(yaw),u=Math.cos(tilt),v=Math.sin(tilt)
   const points=trial?null:new Float64Array(p.length/3*2)
   let vertex=0,x0=Infinity,z0=Infinity,x1=-Infinity,z1=-Infinity,bottom=Infinity,top=-Infinity
@@ -337,7 +339,10 @@ function settlePose(geometry,spec,grid,parents,context,trial=false) {
 }
 
 export function settle(geometry,spec,grid,parents=[]) {
+  if(!geometry||!geometry.positions||!spec||typeof spec!=='object')throw RangeError('settle requires geometry.positions and a stone spec')
   const {positions:p}=geometry
+  for(const [name,value] of [['yaw',spec.yaw??0],['tilt',spec.tilt??0],['roll',spec.roll??0]])
+    if(!Number.isFinite(value))throw RangeError(name+' must be finite')
   // Roll in the local cross-slope plane before fitting the long-axis
   // incline. Repeating the tilt search must not apply the roll twice.
   if(spec.roll) {
@@ -398,7 +403,9 @@ function growthFaces(p,indices,grid) {
 
 // Fixed bedrock is already in place. Sample intersections with the ground
 // on rock edges rather than dropping the whole mass like a loose piece.
-export function fixedSurface({positions:p,indices},spec,grid) {
+export function fixedSurface(geometry,spec,grid) {
+  if(!geometry||!geometry.positions||!geometry.indices||!spec||typeof spec!=='object')throw RangeError('fixedSurface requires positions, indices and a surface spec')
+  const {positions:p,indices}=geometry
   const min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity]
   const points=[],supports=[],sectors=new Set(),offset=new Float32Array(p.length/3)
   for(let j=0;j<p.length;j+=3) {

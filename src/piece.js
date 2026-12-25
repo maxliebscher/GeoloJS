@@ -223,8 +223,12 @@ export function piece({
   segments,
   lod = 'near'
 } = {}) {
+  if(!Number.isFinite(seed))throw RangeError('seed must be finite')
   if (!Array.isArray(size) || size.length !== 3 || size.some((v) => !Number.isFinite(v) || v <= 0)) {
     throw new TypeError('size must contain three positive finite dimensions');
+  }
+  if (size.some((v) => !Number.isFinite(Math.fround(v)))) {
+    throw new RangeError('size dimensions must fit within the finite Float32 range');
   }
   if (kind === 'drum') {
     if (!ROCKS.has(rock)) throw new RangeError(`Unsupported rock: ${rock}`);

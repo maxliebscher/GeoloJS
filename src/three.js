@@ -33,6 +33,7 @@ export function gravelCoverage(fines,{origin,span,resolution,rock=fines[0]?.mate
   if(!pair(origin,Number.isFinite)||!pair(span,x=>Number.isFinite(x)&&x>0)||
      !pair(resolution,x=>Number.isSafeInteger(x)&&x>0))throw RangeError('Expected XZ origin, positive span and pixel dimensions')
   const [w,h]=resolution,sx=w/span[0],sz=h/span[1]
+  if(!Number.isSafeInteger(w*h)||w*h>16777216)throw RangeError('resolution must contain at most 16777216 pixels')
   const sum=new Float32Array(w*h)
   for(const fine of fines) {
     if(fine.material!==rock)continue

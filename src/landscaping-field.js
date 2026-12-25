@@ -200,8 +200,14 @@ const TET_CASES = [];
  * Force the outer grid shell outside so the surface always closes.
  */
 export function marchingTetrahedra(grid) {
+  if(!grid||typeof grid!=='object')throw RangeError('grid dimensions, cell and values are required')
   const { nx, ny, nz, cell, partition } = grid;
   const values = grid.values;
+  const sampleCount=nx*ny*nz
+  if(![nx,ny,nz].every(n=>Number.isSafeInteger(n)&&n>=2)||!Number.isSafeInteger(sampleCount)||sampleCount>1500000)
+    throw RangeError('nx, ny and nz must be integers >= 2 with at most 1500000 samples')
+  if(!Number.isFinite(cell)||cell<=0)throw RangeError('cell must be positive and finite')
+  if(!values||values.length!==sampleCount)throw RangeError('values length must match nx*ny*nz')
   const idx = (x, y, z) => x + nx * (y + ny * z);
   // Guard shell + zero nudge.
   for (let z = 0; z < nz; z += 1) for (let y = 0; y < ny; y += 1) for (let x = 0; x < nx; x += 1) {
@@ -290,6 +296,9 @@ export function marchingTetrahedra(grid) {
 // Taubin smoothing: removes tetrahedron slivers while largely preserving volume.
 
 export function taubinSmooth(positions, indices, iterations = 1, lambda = 0.42, mu = -0.44) {
+  if(!Number.isSafeInteger(iterations)||iterations<0||iterations>100)throw RangeError('iterations must be an integer from 0 to 100');
+  if(!Number.isFinite(lambda)||lambda<0||lambda>1)throw RangeError('lambda must be finite and from 0 to 1');
+  if(!Number.isFinite(mu)||mu< -1||mu>0)throw RangeError('mu must be finite and from -1 to 0');
   if (iterations <= 0) return positions;
   const count = positions.length / 3;
   // Two neighbours per incident face are a safe upper bound. Keep their

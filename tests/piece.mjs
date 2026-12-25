@@ -182,6 +182,8 @@ for (const rock of rocks) for (const kind of kinds) {
 }
 assert.throws(()=>piece({segments:12}),RangeError)
 assert.throws(()=>piece({segments:72}),RangeError)
+assert.throws(()=>piece({size:[1e100,.6,.8]}),RangeError)
+assert.throws(()=>piece({seed:NaN}),/seed/)
 assert.notDeepEqual(piece({segments:24,kind:'menhir'}).positions,piece({segments:24,kind:'menhir',toolMarks:true}).positions)
 console.log('PASS joint-plane fragments retain shared vertices, bounds, tooling and closed topology across all levels')
 

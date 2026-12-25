@@ -69,6 +69,17 @@ export function stoneMaterial(rock,{
   map,normalMap,roughnessMap,normalRoughness,tile=lithologies[rock].tile,strength=.87,weather,erosion,laminae,formation='wall',faceScan=false,
   waterline=null,waterDistance=null,waterStage=0,moss=0,debug,occlusion=false,sourceCoordinates=false,joints=false
 }={}) {
+  const finiteFloat=value=>Number.isFinite(value)&&Number.isFinite(Math.fround(value))
+  if(!(finiteFloat(tile)&&tile>0))throw RangeError('tile must be positive and fit within the finite Float32 range')
+  if(!finiteFloat(strength))throw RangeError('strength must fit within the finite Float32 range')
+  if(waterline!==null&&!finiteFloat(waterline))throw RangeError('waterline must be finite or null')
+  if(typeof waterStage==='number'&&!finiteFloat(waterStage))throw RangeError('waterStage must be a finite Float32 value or a node')
+  if(!Number.isFinite(moss)||moss<0||moss>1)throw RangeError('moss must range from 0 to 1')
+  if(erosion){
+    const repeat=erosion.tile??1,erosionStrength=erosion.strength??1
+    if(!(finiteFloat(repeat)&&repeat>0))throw RangeError('erosion.tile must be positive and fit within the finite Float32 range')
+    if(!finiteFloat(erosionStrength))throw RangeError('erosion.strength must fit within the finite Float32 range')
+  }
   const mat=new MeshStandardNodeMaterial()
   const world=positionWorld,n=normalWorldGeometry.normalize()
   const p=sourceCoordinates?attribute('rockPosition','vec3'):world
@@ -147,7 +158,6 @@ export function stoneMaterial(rock,{
   }
   if(erosion) {
     const repeat=erosion.tile??1
-    if(!Number.isFinite(repeat)||repeat<=0)throw RangeError('Choose a positive erosion tile size in metres')
     // Surface erosion has its own metric scale. Use undistorted rock space
     // across bedding boundaries, with a slow spatial warp to suppress tiling.
     const q=p.add(p.yzx.mul(2.07).add(p.zxy.mul(.97)).sin().mul(elbe?vec3(.096,.028,.072):.058))
