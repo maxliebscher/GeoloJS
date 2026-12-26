@@ -69,3 +69,215 @@ function stations(path,closed,step,rows) {
   })
   return {columns,length}
 }
+
+function buffers() {
+  const p=[],colors=[],indices=[]
+  function vertex(x,y,z,color,light=1) {
+    colors.push(color[0]*light,color[1]*light,color[2]*light)
+    return p.push(x,y,z)/3-1
+  }
+  function quad(a,b,c,d) {indices.push(a,b,c,a,c,d)}
+  function finish() {
+    const normals=new Float32Array(p.length)
+    for(let i=0;i<indices.length;i+=3) {
+      const a=3*indices[i],b=3*indices[i+1],c=3*indices[i+2]
+      const x=p[b]-p[a],y=p[b+1]-p[a+1],z=p[b+2]-p[a+2]
+      const u=p[c]-p[a],v=p[c+1]-p[a+1],w=p[c+2]-p[a+2]
+      for(const j of [a,b,c]) {
+        normals[j]+=y*w-z*v
+        normals[j+1]+=z*u-x*w
+        normals[j+2]+=x*v-y*u
+      }
+    }
+    const min=[Infinity,Infinity,Infinity],max=min.map(x=>-x)
+    const positions=new Float32Array(p)
+    for(let i=0;i<p.length;i+=3) {
+      const d=Math.hypot(normals[i],normals[i+1],normals[i+2])
+      for(let j=0;j<3;j++) {
+        normals[i+j]/=d
+        min[j]=Math.min(min[j],positions[i+j])
+        max[j]=Math.max(max[j],positions[i+j])
+      }
+    }
+    return {positions,normals,colors:new Float32Array(colors),indices:new Uint32Array(indices),
+      triangles:indices.length/3,bounds:{min,max}}
+  }
+  return {vertex,quad,indices,finish}
+}
+
+const blend=(a,b,t)=>a.map((v,i)=>mix(v,b[i],t))
+const fade=x=>clamp(1-x*x,0,1)
+function sediment(layer,above,below,t,h,s,grain,distance) {
+  let color=layer.color
+  if(above?.boundary==='gradual')color=blend(color,above.color,.5*fade(t*h/.095))
+  if(below&&layer.boundary==='gradual')color=blend(color,below.color,.5*fade((1-t)*h/.095))
+  for(const lens of layer.lenses) {
+    const r=distance(s,lens.at)*2/lens.width
+    const v=((t-.5)*h+.016*grain)*2/lens.thickness
+    if(r*r+v*v<1)color=palette[lens.type]
+  }
+  return color
+}
+
+export function soilProfile({id='soil',seed=42,lod='near',path,closed=false,top=0,
+  preset='loessOverGravel',layers=presets[preset],toolMarks=false,slumps=true}={}) {
+  if(!TIERS.includes(lod)||!Number.isFinite(seed)||!Object.hasOwn(presets,preset))throw RangeError('Invalid soil options')
+  const step={near:.012,mid:.025,far:.055}[lod],beds=horizons(layers,step)
+  const {columns,length}=stations(path,closed,step,beds.reduce((n,b)=>n+b.rows+1,0))
+  const {fbm2,fbm3,worley2}=createRockNoise(seed)
+  const random=stream(seed,id,'slump'),mesh=buffers()
+  const distance=(s,a)=>closed?Math.abs(s-a-Math.round((s-a)/length)*length):Math.abs(s-a)
+  const scars=Array.from({length:slumps?Math.ceil(length/4):0},(_,i)=>({
+    s:(i+.25+.5*random())*length/Math.ceil(length/4),width:.22+.23*random()
+  }))
+  const boundaries=beds.map(({type})=>({type,top:[],bottom:[]}))
+  const roof=beds[0].type==='turf'
+  for(const c of columns) {
+    const {x,z,s}=c
+    c.y=typeof top==='function'?top(s,x,z):top
+    if(!Number.isFinite(c.y))throw RangeError('Expected finite top')
+    c.levels=[c.y]
+    let depth=0
+    beds.forEach(({thickness,dip,waviness},i)=>{
+      depth+=thickness
+      const wave=fbm3(x*1.35,7.3*i,z*1.35,5)
+      const drop=dip*(closed?x-columns[0].x:s-length/2)
+      c.levels.push(Math.min(c.levels[i]-thickness*.35,c.y-depth+wave*waviness-drop))
+    })
+    c.foot=c.levels.at(-1)
+    c.scar=0
+    c.fan=0
+    for(const scar of scars) {
+      const r=distance(s,scar.s)/scar.width
+      c.scar=Math.max(c.scar,fade(r))
+      c.fan=Math.max(c.fan,fade(r*.72))
+    }
+    c.sockets=[]
+  }
+  const details=stream(seed,id,'details')
+  for(const c of columns)for(let k=0;k<beds.length;k++) {
+    const h=c.levels[k]-c.levels[k+1]
+    if(details()<step*h*(beds[k].type==='gravel'?6:.55)&&h>.12)
+      c.sockets.push({s:c.s,y:c.levels[k]-h*(.2+.6*details()),r:.03+.035*details()})
+  }
+  const sockets=columns.flatMap(c=>c.sockets)
+  for(const c of columns)c.sockets=sockets.filter(o=>distance(c.s,o.s)<o.r)
+
+  for(let k=0;k<beds.length;k++) {
+    const layer=beds[k],{type,rows}=layer
+    const first=mesh.indices.length
+    for(const c of columns) {
+      const {x,z,s,nx,nz,levels}=c,h=levels[k]-levels[k+1]
+      const column=[]
+      for(let j=0;j<=rows;j++) {
+        const t=j/rows,y=mix(levels[k],levels[k+1],t),depth=c.y-y,up=y-c.foot
+        const grain=fbm3(33*x,33*y,33*z,2),mass=fbm3(x*3,y*2,z*3,4)
+        const color=sediment(layer,beds[k-1],beds[k+1],t,h,s,grain,distance)
+        let out=.055*mass+grain*(type==='topsoil'?.022:.012)
+        let light=1+.38*mass+.34*grain
+        if(roof) {
+          out+=.063*clamp(1-(depth-(c.y-levels[1])*.55)/.085,0,1)
+          light*=1-.43*fade((y-levels[1]+.045)/.09)
+        }
+        if(type==='clay'||type==='bedrock'||type==='weatheredRock') {
+          const scale=type==='clay'?6:2.7
+          const {f1,f2,id}=worley2(s*scale+.1*mass+.036*grain,y*scale*(type==='clay'?.72:1.75)+.09*mass)
+          const crack=fade((f2-f1)/.095)
+          out+=(id-.5)*.021-.024*crack
+          light*=1-.75*crack
+        }
+        if(toolMarks) {
+          const cut=fade((Math.abs(((s+length+y*.08+.014*mass)/.102)%1)-.5)*9)
+          out-=.008*cut
+          light*=1-.23*cut
+        }
+        for(const o of c.sockets) {
+          const hole=fade(Math.hypot(distance(s,o.s),1.25*(y-o.y))/o.r)
+          out-=hole*o.r*.83
+          light*=1-.86*hole
+        }
+        const fan=c.fan*clamp(1-up/.22,0,1)
+        out+=.38*fan-.125*c.scar*fade((up-.47)/.41)
+        light*=1-.22*c.scar*fade((up-.6)/.28)
+        const point=j===0&&k?c.bottom:[x+nx*out,y,z+nz*out]
+        const index=mesh.vertex(...point,color,light)
+        column.push(index)
+        if(j===0)boundaries[k].top.push(point)
+        if(j===rows) {
+          c.bottom=point
+          boundaries[k].bottom.push(point)
+        }
+        decorate(mesh,details,c,point,type,color,step,j,k,fan)
+      }
+      c.column=column
+    }
+    for(let i=closed?0:1;i<columns.length;i++) {
+      const a=columns.at(i-1).column,b=columns[i].column
+      for(let j=0;j<rows;j++)mesh.quad(a[j],a[j+1],b[j+1],b[j])
+    }
+    boundaries[k].start=first
+    boundaries[k].count=mesh.indices.length-first
+  }
+  return {id,seed,lod,length,closed,stations:columns.map(c=>c.s),boundaries,...mesh.finish()}
+}
+
+// An irregular equator seated in the cut with a narrower crown.
+function clast({vertex,quad,indices},rand,[x,y,z],{nx,nz},r,color) {
+  const n=7,angle=rand()*6.28,tilt=rand()-.5,aspect=.43+.53*rand()
+  const front=vertex(x+nx*r*.85,y,z+nz*r*.85,color,1.08)
+  const back=vertex(x-nx*r*.72,y,z-nz*r*.72,color,.45)
+  for(let i=0;i<n;i++) {
+    const a=angle+i*2*Math.PI/n,w=r*(.78+.38*rand()),u=Math.cos(a)*w,v=Math.sin(a)*w*aspect+tilt*u
+    for(const d of [-.18,.52]) {
+      const t=d<0?1:.73,b=(d+.21*rand())*r
+      vertex(x+nz*u*t+nx*b,y+v*t,z-nx*u*t+nz*b,color,d<0?.46:.81+.35*rand())
+    }
+  }
+  for(let i=0;i<n;i++) {
+    const a=back+1+2*i,b=back+1+2*((i+1)%n)
+    quad(a,b,b+1,a+1)
+    indices.push(front,a+1,b+1,back,b,a)
+  }
+}
+
+function root({vertex,quad},rand,[x,y,z],{nx,nz},length,r) {
+  const color=[.34,.192,.078],drift=rand()-.5
+  let previous
+  for(let j=0;j<=9;j++) {
+    const t=j/9
+    let first
+    for(let i=0;i<4;i++) {
+      const a=i*Math.PI/2,w=r*(1-.94*t)
+      const index=vertex(x+Math.cos(a)*w,y-length*t,z+Math.sin(a)*w,color,.55+t*.5)
+      if(!i)first=index
+    }
+    if(j)for(let i=0;i<4;i++)quad(previous+i,previous+(i+1)%4,first+(i+1)%4,first+i)
+    previous=first
+    const u=(drift+rand()-.5)*length*.095
+    x+=nz*u+nx*.002
+    z-=nx*u-nz*.002
+  }
+}
+
+function decorate(mesh,rand,c,point,type,color,step,j,k,fan) {
+  if(!j&&!k&&type==='turf') {
+    if(rand()<step*32)root(mesh,rand,point,c,.11+.24*rand(),.001+.003*rand())
+    const [x,y,z]=point
+    for(let i=0;i<5;i++) {
+      const u=(rand()-.5)*step,h=.018+.059*rand(),w=.002
+      const grass=[.067+.13*rand(),.112+.09*rand(),.018]
+      const a=mesh.vertex(x+c.nz*(u-w),y-.003,z-c.nx*(u-w),grass,.55)
+      mesh.vertex(x+c.nz*(u+w),y-.003,z-c.nx*(u+w),grass,.55)
+      mesh.vertex(x+c.nz*(u+h*(rand()-.5)),y+h,z-c.nx*u,grass,1.35)
+      mesh.indices.push(a,a+1,a+2)
+    }
+  }
+  const crumb=type==='topsoil'||type==='turf'
+  const density=fan>0?510:type==='gravel'?330:crumb?420:type==='chalk'||type==='weatheredRock'?53:14
+  if(j&&rand()<density*step*step) {
+    const r=(.006+rand()**2*.039)*(crumb?.39:1)
+    const base=crumb||type==='chalk'?color:blend(color,[.28,.25,.22],rand())
+    const tint=.42+1.12*rand()
+    clast(mesh,rand,point,c,r,base.map(v=>v*tint))
+  }
+}

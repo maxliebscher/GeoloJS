@@ -269,3 +269,4 @@ function localSamples(section,grid) {
   })
   return [origin,step,x0,z0,rows.slice(z0,z1+1).map(row=>row.slice(x0,x1+1))]
 }
+export {soilProfile} from './soil.js'

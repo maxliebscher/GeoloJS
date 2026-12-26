@@ -177,3 +177,21 @@ export interface SlateFace {
   triangles:number; bounds:Bounds; ledges:SlateSpot[]; cracks:SlateSpot[]
 }
 export function slateFace(options:SlateOptions):SlateFace
+
+export type SoilType='turf'|'topsoil'|'clay'|'sand'|'gravel'|'loess'|'chalk'|'weatheredRock'|'bedrock'|'ash'|'cultural'
+export interface SoilLayer {
+  type:SoilType; thickness:number; waviness?:number; dip?:number; color?:XYZ
+  boundary?:'sharp'|'gradual'
+  lenses?:{type:SoilType; at:number; width:number; thickness:number}[]
+}
+export interface SoilOptions {
+  id?:string; seed?:number; lod?:Tier; path:XZ[]; closed?:boolean; top?:AlongPath
+  preset?:'loessOverGravel'|'clayOverChalk'|'riverTerrace'|'forestBrownEarth'
+  layers?:SoilLayer[]; toolMarks?:boolean; slumps?:boolean
+}
+export interface SoilProfile extends Shape {
+  id:string; seed:number; lod:Tier; length:number; closed:boolean; stations:number[]
+  triangles:number; bounds:Bounds; normals:Float32Array; colors:Float32Array; indices:Uint32Array
+  boundaries:{type:SoilType; top:XYZ[]; bottom:XYZ[]; start:number; count:number}[]
+}
+export function soilProfile(options:SoilOptions):SoilProfile
