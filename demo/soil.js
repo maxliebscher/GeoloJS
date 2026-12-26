@@ -12,10 +12,16 @@ const sun=new DirectionalLight(0xffefd7,2.4)
 sun.position.set(-4,5,3)
 scene.add(sun,new HemisphereLight(0xe8f2ff,0xffd7af,1.42))
 const params=new URLSearchParams(location.search),select=document.querySelector('select')
-if(params.has('preset'))select.value=params.get('preset')
+if([...select.options].some(o=>o.value===params.get('preset')))select.value=params.get('preset')
 const view=params.get('view')
-camera.position.set(...(view==='roots'?[0,2,.4]:view==='toe'?[1,.27,.68]:view==='close'?[0,1.7,.4]:view==='far'?[2,2.8,7]:[.4,1.7,3.2]))
-controls.target.set(view==='toe'?1:0,view==='roots'?2:view==='toe'?.24:view==='close'?1.7:1,0)
+const views={
+  roots:[[0,2,.4],[0,2,0]],toe:[[1,.27,.68],[1,.24,0]],
+  close:[[0,1.7,.4],[0,1.7,0]],far:[[2,2.8,7],[0,1,0]],
+  eye:[[.4,1.7,Math.max(3.9,6.1*innerHeight/innerWidth)],[0,1,0]]
+}
+const [position,target]=Object.hasOwn(views,view)?views[view]:views.eye
+camera.position.set(...position)
+controls.target.set(...target)
 controls.update()
 const material=soilMaterial()
 let wall

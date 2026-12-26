@@ -1,4 +1,4 @@
-import {BufferAttribute,BufferGeometry,Mesh,MeshStandardMaterial,DataTexture,RGBAFormat,RedFormat,RepeatWrapping,LinearMipmapLinearFilter,LinearFilter} from 'three'
+import {DoubleSide,BufferAttribute,BufferGeometry,Mesh,MeshStandardMaterial,DataTexture,RGBAFormat,RedFormat,RepeatWrapping,LinearMipmapLinearFilter,LinearFilter} from 'three'
 import {gravelData} from './gravel.js'
 export {addTriplanarProjection} from './landscaping-materials.js'
 
@@ -83,7 +83,7 @@ export function gravelMaps(fines,options) {
 
 // Object coordinates measured in metres. Avoid UV seams on returns and roots.
 export function soilMaterial() {
-  const material=new MeshStandardMaterial({vertexColors:true,roughness:.96})
+  const material=new MeshStandardMaterial({vertexColors:true,roughness:.96,side:DoubleSide})
   material.onBeforeCompile=shader=>{
     shader.vertexShader='varying vec3 soilPoint;\n'+shader.vertexShader.replace('#include <begin_vertex>',
       '#include <begin_vertex>\nsoilPoint=position;')

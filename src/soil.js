@@ -156,7 +156,7 @@ export function soilProfile({id='soil',seed=42,lod='near',path,closed=false,top=
   if(!TIERS.includes(lod)||!Number.isFinite(seed)||!Object.hasOwn(presets,preset))throw RangeError('Invalid soil options')
   const step={near:.012,mid:.025,far:.055}[lod],beds=horizons(layers,step)
   const {columns,length}=stations(path,closed,step,beds.reduce((n,b)=>n+b.rows+1,0))
-  const {fbm2,fbm3,worley2}=createRockNoise(seed)
+  const {fbm3,worley2}=createRockNoise(seed)
   const random=stream(seed,id,'slump'),mesh=buffers()
   const distance=(s,a)=>closed?Math.abs(s-a-Math.round((s-a)/length)*length):Math.abs(s-a)
   const scarCount=slumps?Math.ceil(length/4):0
