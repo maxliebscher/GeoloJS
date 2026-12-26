@@ -77,7 +77,35 @@ function buffers() {
     return p.push(x,y,z)/3-1
   }
   function quad(a,b,c,d) {indices.push(a,b,c,a,c,d)}
+  // Only test nearby clasts. Use the same neighbourhood for contact shade.
+  const cells=new Map(),wall=[]
+  function nearby(x,y,z,visit) {
+    const u=Math.floor(x*10),v=Math.floor(y*10),w=Math.floor(z*10)
+    for(let i=u-1;i<=u+1;i++)for(let j=v-1;j<=v+1;j++)for(let k=w-1;k<=w+1;k++) {
+      const cell=cells.get((i*73856093)^(j*19349663)^(k*83492791))
+      if(cell)for(const o of cell) {
+        const d=(o.x-x)**2+(o.y-y)**2+(o.z-z)**2
+        if(visit(d,o.r))return true
+      }
+    }
+    return false
+  }
+  function seat([x,y,z],r) {
+    if(nearby(x,y,z,(d,a)=>d<(a+r)**2))return false
+    const key=(Math.floor(x*10)*73856093)^(Math.floor(y*10)*19349663)^(Math.floor(z*10)*83492791)
+    if(!cells.has(key))cells.set(key,[])
+    cells.get(key).push({x,y,z,r})
+    return true
+  }
   function finish() {
+    for(const index of wall) {
+      const i=3*index
+      let light=1
+      nearby(p[i],p[i+1],p[i+2],(d,r)=>{
+        light=Math.min(light,1-.75*clamp(1-d/(r*r*2.15),0,1))
+      })
+      for(let j=0;j<3;j++)colors[i+j]*=light
+    }
     const normals=new Float32Array(p.length)
     for(let i=0;i<indices.length;i+=3) {
       const a=3*indices[i],b=3*indices[i+1],c=3*indices[i+2]
@@ -106,7 +134,7 @@ function buffers() {
     return {positions,normals,colors:new Float32Array(colors),indices:new Uint32Array(indices),
       triangles:indices.length/3,bounds:{min,max}}
   }
-  return {vertex,quad,indices,seams,finish}
+  return {vertex,quad,indices,seams,wall,seat,finish}
 }
 
 const blend=(a,b,t)=>a.map((v,i)=>mix(v,b[i],t))
@@ -209,6 +237,7 @@ export function soilProfile({id='soil',seed=42,lod='near',path,closed=false,top=
         const point=j===0&&k?c.bottom:[x+nx*out,y,z+nz*out]
         const index=mesh.vertex(...point,color,light)
         if(!j&&k&&beds[k-1].boundary==='gradual')mesh.seams.push([c.column.at(-1),index])
+        mesh.wall.push(index)
         column.push(index)
         if(j===0)boundaries[k].top.push(point)
         if(j===rows) {
@@ -221,6 +250,7 @@ export function soilProfile({id='soil',seed=42,lod='near',path,closed=false,top=
     }
     for(let i=closed?0:1;i<columns.length;i++) {
       const a=columns.at(i-1).column,b=columns[i].column
+      if(!k&&roof)mesh.quad(columns.at(i-1).rim,a[0],b[0],columns[i].rim)
       for(let j=0;j<rows;j++)mesh.quad(a[j],a[j+1],b[j+1],b[j])
     }
     boundaries[k].start=first
@@ -248,8 +278,9 @@ function clast({vertex,quad,indices},rand,[x,y,z],{nx,nz},r,color) {
   }
 }
 
-function root({vertex,quad},rand,[x,y,z],{nx,nz},length,r) {
-  const color=[.34,.192,.078],drift=rand()-.5
+function root(mesh,rand,[x,y,z],c,length,r,branch=false) {
+  const {vertex,quad}=mesh,{nx,nz}=c
+  const color=[.34,.192,.078],drift=(rand()-.5)*(branch?1.8:1)
   let previous
   for(let j=0;j<=9;j++) {
     const t=j/9
@@ -260,6 +291,8 @@ function root({vertex,quad},rand,[x,y,z],{nx,nz},length,r) {
       if(!i)first=index
     }
     if(j)for(let i=0;i<4;i++)quad(previous+i,previous+(i+1)%4,first+(i+1)%4,first+i)
+    if(!branch&&j>1&&j<7&&rand()<.43)
+      root(mesh,rand,[x,y,z],c,length*(.13+.28*rand()),r*.32,true)
     previous=first
     const u=(drift+rand()-.5)*length*.095
     x+=nz*u+nx*.002
@@ -269,8 +302,9 @@ function root({vertex,quad},rand,[x,y,z],{nx,nz},length,r) {
 
 function decorate(mesh,rand,c,point,type,color,step,j,k,fan) {
   if(!j&&!k&&type==='turf') {
-    if(rand()<step*32)root(mesh,rand,point,c,.11+.24*rand(),.001+.003*rand())
+    if(rand()<step*43)root(mesh,rand,point,c,.11+.24*rand(),.001+.003*rand())
     const [x,y,z]=point
+    c.rim=mesh.vertex(x-.145*c.nx,y,z-.145*c.nz,[.079,.115,.023])
     for(let i=0;i<5;i++) {
       const u=(rand()-.5)*step,h=.018+.059*rand(),w=.002
       const grass=[.067+.13*rand(),.112+.09*rand(),.018]
@@ -286,6 +320,6 @@ function decorate(mesh,rand,c,point,type,color,step,j,k,fan) {
     const r=Math.min((point[1]-c.foot)*.78,(.006+rand()**2*.039)*(crumb?.39:1))
     const base=crumb||type==='chalk'?color:blend(color,[.28,.25,.22],rand())
     const tint=.42+1.12*rand()
-    clast(mesh,rand,point,c,r,base.map(v=>v*tint))
+    if(mesh.seat(point,r))clast(mesh,rand,point,c,r,base.map(v=>v*tint))
   }
 }
