@@ -139,16 +139,16 @@ function buffers() {
 
 const blend=(a,b,t)=>a.map((v,i)=>mix(v,b[i],t))
 const fade=x=>clamp(1-x*x,0,1)
-function sediment(layer,above,below,t,h,s,grain,distance) {
+function sediment(layer,above,below,t,h,s,grain,mass,distance) {
   let color=layer.color
   if(above?.boundary==='gradual')color=blend(color,above.color,.5*fade(t*h/.095))
   if(below&&layer.boundary==='gradual')color=blend(color,below.color,.5*fade((1-t)*h/.095))
-  for(const lens of layer.lenses) {
+  if(t>0&&t<1)for(const lens of layer.lenses) {
     const r=distance(s,lens.at)*2/lens.width
-    const v=((t-.5)*h+.016*grain)*2/lens.thickness
-    if(r*r+v*v<1)color=palette[lens.type]
+    const v=((t-.5)*h+.023*grain+.084*mass)*2/lens.thickness
+    if(r*r+v*v<1)return {color:palette[lens.type],type:lens.type}
   }
-  return color
+  return {color,type:layer.type}
 }
 
 export function soilProfile({id='soil',seed=42,lod='near',path,closed=false,top=0,
@@ -159,8 +159,9 @@ export function soilProfile({id='soil',seed=42,lod='near',path,closed=false,top=
   const {fbm2,fbm3,worley2}=createRockNoise(seed)
   const random=stream(seed,id,'slump'),mesh=buffers()
   const distance=(s,a)=>closed?Math.abs(s-a-Math.round((s-a)/length)*length):Math.abs(s-a)
-  const scars=Array.from({length:slumps?Math.ceil(length/4):0},(_,i)=>({
-    s:(i+.25+.5*random())*length/Math.ceil(length/4),width:.22+.23*random()
+  const scarCount=slumps?Math.ceil(length/4):0
+  const scars=Array.from({length:scarCount},(_,i)=>({
+    s:(i+.25+.5*random())*length/scarCount,width:.22+.23*random()
   }))
   const boundaries=beds.map(({type})=>({type,top:[],bottom:[]}))
   const roof=beds[0].type==='turf'
@@ -179,7 +180,10 @@ export function soilProfile({id='soil',seed=42,lod='near',path,closed=false,top=
     c.foot=c.levels.at(-1)
     c.scar=0
     c.fan=0
-    for(const scar of scars) {
+    const slot=Math.floor(s*scarCount/length)
+    for(let i=slot-1;i<=slot+1&&scarCount;i++) {
+      const scar=scars[closed?(i+scarCount)%scarCount:i]
+      if(!scar)continue
       const r=distance(s,scar.s)/scar.width
       c.scar=Math.max(c.scar,fade(r))
       c.fan=Math.max(c.fan,fade(r*.72))
@@ -192,11 +196,19 @@ export function soilProfile({id='soil',seed=42,lod='near',path,closed=false,top=
     if(details()<step*h*(beds[k].type==='gravel'?6:.55)&&h>.12)
       c.sockets.push({s:c.s,y:c.levels[k]-h*(.2+.6*details()),r:.03+.035*details()})
   }
-  const sockets=columns.flatMap(c=>c.sockets)
-  for(const c of columns)c.sockets=sockets.filter(o=>distance(c.s,o.s)<o.r)
+  // Distribute each cavity only to stations inside its small footprint.
+  for(const [i,c] of columns.entries())for(const o of c.sockets) {
+    if(o.s!==c.s)continue
+    for(const dir of [-1,1])for(let n=1;n<columns.length;n++) {
+      const j=i+n*dir
+      const next=columns[closed?(j+columns.length)%columns.length:j]
+      if(!next||distance(next.s,o.s)>=o.r)break
+      if(!next.sockets.includes(o))next.sockets.push(o)
+    }
+  }
 
   for(let k=0;k<beds.length;k++) {
-    const layer=beds[k],{type,rows}=layer
+    const layer=beds[k],{rows}=layer
     const first=mesh.indices.length
     for(const c of columns) {
       const {x,z,s,nx,nz,levels}=c,h=levels[k]-levels[k+1]
@@ -204,7 +216,7 @@ export function soilProfile({id='soil',seed=42,lod='near',path,closed=false,top=
       for(let j=0;j<=rows;j++) {
         const t=j/rows,y=mix(levels[k],levels[k+1],t),depth=c.y-y,up=y-c.foot
         const grain=fbm3(33*x,33*y,33*z,2),mass=fbm3(x*3,y*2,z*3,4)
-        const color=sediment(layer,beds[k-1],beds[k+1],t,h,s,grain,distance)
+        const {color,type}=sediment(layer,beds[k-1],beds[k+1],t,h,s,grain,mass,distance)
         let out=.055*mass+grain*(type==='topsoil'?.022:.009)
         let light=1+.45*mass+.41*grain+.16*fbm3(x*11,y*11,z*11,3)
         if(roof) {
@@ -222,7 +234,8 @@ export function soilProfile({id='soil',seed=42,lod='near',path,closed=false,top=
           light*=1-.93*crack
         }
         if(toolMarks) {
-          const cut=fade((Math.abs(((s+length+y*.08+.014*mass)/.102)%1)-.5)*9)
+          const stroke=(s+y*.08+.014*mass)/.102
+          const cut=fade((stroke-Math.floor(stroke)-.5)*9)*clamp(.65+mass,0,1)
           out-=.008*cut
           light*=1-.23*cut
         }
