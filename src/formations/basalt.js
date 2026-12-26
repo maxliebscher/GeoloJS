@@ -11,7 +11,7 @@ export const columnWidth=cooling=>.6*(.3/.6)**clamp(cooling)
 
 // One polygonal column following `map(u,v,t)`. Chamfers carry the edge
 // highlight. The wide faces keep flat shading through area weighting.
-function column(shell,poly,{map,from,to,level,steps,joints,detail,shade,phase,dish=0,gap=.009,weather=.5,buried=false,random}) {
+function column(shell,poly,{map,from,to,level,steps,joints,detail,shade,phase,dish=0,gap=.009,weather=.5,buried=false}) {
   const cell=inset(poly,gap)
   if(!cell)return
   const [cx,cy]=centroid(cell)
@@ -25,6 +25,17 @@ function column(shell,poly,{map,from,to,level,steps,joints,detail,shade,phase,di
       const l=Math.hypot(q.x-p.x,q.y-p.y),s=Math.min(.28,bevel*.42/l)
       corners.push([p.x+(q.x-p.x)*s,p.y+(q.y-p.y)*s])
     }
+  }
+  // The far tier drops the least significant corner of a convex cell.
+  // Leave the cap centre inside, including on clipped boundary columns.
+  if(level===2&&n>4) {
+    let best=-1,loss=Infinity
+    for(let k=0;k<n;k++) {
+      const [x,y]=corners[(k+n-1)%n],[a,b]=corners[k],[u,v]=corners[(k+1)%n]
+      const area=Math.abs((a-x)*(v-y)-(b-y)*(u-x))
+      if(area<loss&&(u-x)*(cy-y)-(v-y)*(cx-x)>1e-5){best=k;loss=area}
+    }
+    if(best>=0)corners.splice(best,1)
   }
   const ring=(t,scale,tone,lift=0)=>corners.map(([a,b])=>{
     const u=cx+(a-cx)*scale,v=cy+(b-cy)*scale
@@ -46,7 +57,8 @@ function column(shell,poly,{map,from,to,level,steps,joints,detail,shade,phase,di
       if(t-last<.07&&!joint)continue
       rings.push(ring(t,size,1))
       if(joint) {
-        size=1-random()*.045
+        // Detail must never consume the stream planning the next column.
+        size=.947+.046*(.5+.5*Math.sin(phase*91.73+t*27.13))
         rings.push(ring(t+.016,size,.86))
       }
       last=t
@@ -94,16 +106,23 @@ export function basalt({seed,id,level,form,size:[W,H,D],cooling,bend,root}) {
     for(const raw of cells) {
       if(raw.length<4)continue
       const cell=tidyCell(raw,pitch),[u,v]=centroid(cell)
-      const x=u/W*2,z=v/D*2,d=Math.hypot(x,z)
-      const ridge=Math.exp(-((x+.27)**2*3.8+(z+.36)**2*5.5))
-      const slope=ramp(1.02,.35,d)*.24+ridge*.95+.08*noise.fbm2(u*.7,v*.7,3)
+      const x=u/W*2,z=v/D*2
+      // An oblique shore platform descends in broad benches. A wave-cut
+      // channel interrupts the middle bench and opens towards the sea.
+      const bendLine=noise.fbm2(u*.42+3,v*.53,3)
+      const coast=z+.28*x+.34*bendLine+.09*Math.sin(x*5)
+      const inlet=Math.abs(x-.16-.22*z+.19*noise.fbm2(u*.38,v*.41+4,2))
+      const breach=ramp(.31,.045,inlet)*ramp(-.58,.16,z)
+      const slope=.076+.16*ramp(.68,.28,coast)+.19*ramp(.09,-.13,coast)
+        +(.17+.18*ramp(.25,-.64,x))*ramp(-.31,-.58,coast)
+        -.24*breach+.092*noise.fbm2(u*.82,v*.86,3)
       // Breaks concentrate on shared cooling levels. Neighbours therefore
       // form flat landings with single raised or missing drums.
-      const tread=H*.092,steps=Math.round(clamp(slope,.03,1.2)*H/tread+(f()-.5)*1.25)
+      const tread=H*.078,steps=Math.round(clamp(slope,0,1)*H/tread+(f()-.5)*.84)
       const top=Math.max(.05,steps*tread+(f()-.5)*.045)
       const s=shade(.35,.1)
       column(shell,cell,{map:(a,b,t)=>[a+.035*t*bend,t,b],from:-root,buried:true,to:top,level,steps:1,detail:true,
-        joints:cracks(0,top,tread*2.4),shade:s,phase:f()*3,dish:(f()-.62)*.075*pitch/.5,random:f,weather:.75})
+        joints:cracks(0,top,tread*2.4),shade:s,phase:f()*3,dish:(f()-.62)*.075*pitch/.5,weather:.75})
     }
     return shell
   }
@@ -111,28 +130,39 @@ export function basalt({seed,id,level,form,size:[W,H,D],cooling,bend,root}) {
   if(form==='rosette') {
     // Cooling moves in from a curved surface. Column axes stay normal to it
     // and meet at the last warm centre.
-    const a0=-.46,a1=Math.PI+.46,R=H*.62,middle=R*.62
+    // An exposed sector of a flow. The source of cooling sits low in
+    // the foot, with a different thickness on each side of the fracture.
+    const a0=-.08,a1=Math.PI*.92,R=H*.72,middle=R*.62
     const width=(a1-a0)*middle
     const {cells}=crackNetwork(box(width,D),pitch*.93,r,{relax:2,jitter:.8,open:true})
-    const y0=H*.36
+    const y0=H*.158
+    const frontTilt=(stream(seed,id,'basalt/front')()-.5)*.49
     for(const raw of cells) {
       if(raw.length<4)continue
       const cell=tidyCell(raw,pitch),[u,v]=centroid(cell)
       const a=(u/width+.5)*(a1-a0)+a0
-      const reach=R*(1+.13*noise.fbm2(a*2.1,v,2)+(f()-.5)*.17)*(1-.12*Math.abs(v/D))
+      const breakLine=noise.fbm2(a*1.72+5,v*.62,3)
+      const exit=clamp(.97+.28*breakLine+.18*Math.cos(2.4*a+frontTilt*7)+.16*(f()-.5),.54,1.22)
+      const reach=R*exit*(1-.12*Math.abs(v/D))
       const map=(p,q,t)=>{
-        const s=(p/width+.5)*(a1-a0)+a0+bend*.23*(t/R)**2
-        return [Math.cos(s)*t*W/(2*R),y0+Math.sin(s)*t,q*(.62+.38*t/R)]
+        const radial=t/R,theta=(p/width+.5)*(a1-a0)+a0
+        const s=theta+bend*.38*radial**2+.11*Math.sin(2.6*theta+.5)*radial
+        const x=W*(Math.cos(s)*radial*.55-.12+.11*radial*radial)
+        // The break cuts obliquely into one side of the flow. Its apex
+        // stays behind the column stumps instead of forming a visible hub.
+        const face=q*(.82+.18*radial)+D*(-.14+.24*radial+.19*Math.sin(3*s)*radial)+frontTilt*x
+        return [x,y0+Math.sin(s)*t-.135*x,face]
       }
       const from=R*(.16+.05*f())
-      const broken=v>D*.18&&f()<.25?.55+.3*f():1
+      const front=ramp(-.06,.36,v/D)
+      const broken=1-front*(.2+.49*ramp(-.31,.38,noise.fbm2(3.84*a,1.7*v,2))+.12*f())
       column(shell,cell,{map,from,to:lerp(from,reach,broken),level,steps:level===2?1:2,
         detail:outer(raw),joints:cracks(from,reach,1.3),shade:shade(.8),phase:f()*3,
-        dish:(f()-.5)*.05,random:f,weather:.8})
+        dish:(f()-.5)*.05,weather:.8})
     }
-    boss(shell,[0,y0,0],[R*.235*W/(2*R),R*.235,D*.36],level,noise,shade(.4))
+    boss(shell,[-.12*W,y0+.016*W,-D*.12],[W*.149,R*.31,D*.43],level,noise,shade(.4))
     // The buried half of the flow supports the rose.
-    foot(shell,W*.41,D*.56,y0*.94,root,level,noise,pitch,{r,f,shade,column,cracks,tidyCell})
+    foot(shell,W*.48,D*.71,y0*2.26,root,level,noise,pitch,{r,f,shade,cracks,tidyCell})
     return shell
   }
 
@@ -157,7 +187,7 @@ export function basalt({seed,id,level,form,size:[W,H,D],cooling,bend,root}) {
     if(!edge&&v<D*.02)continue
     const zone=noise.fbm2(u*.75+9,2,2)*.5+.5
     const s=shade(.75)
-    const props={map,level,detail:edge||v>0,shade:s,phase:f()*4,random:f,dish:(f()-.55)*.06}
+    const props={map,level,detail:edge||v>0,shade:s,phase:f()*4,dish:(f()-.55)*.06}
     const steps=level===2?1:2
     if(exposed*(.55+.5*zone)>.36+.3*f()&&wing<.9) {
       const stump=top*clamp(.07+.38*zone*f()+.12*wing,.04,.7)
@@ -171,7 +201,7 @@ export function basalt({seed,id,level,form,size:[W,H,D],cooling,bend,root}) {
   }
   // Water entering from above chills the upper tier along many fronts. Its
   // slender columns fan between neighbouring cooling centres.
-  const upper=crackNetwork(box(W*.985,D*1.04),Math.max(.25,pitch*(level===2?1:.74)),r,{relax:1,jitter:.95,open:true})
+  const upper=crackNetwork(box(W*.985,D*1.04),Math.max(.25,pitch*.74),r,{relax:1,jitter:.95,open:true})
   const fan=u=>(1-.45*Math.abs(u)/W*2)*1.12*Math.sin(u*1.05+1.1+seed*.7)+.13*Math.sin(u*2.9+seed)
   // Columns that lean together run out of room, so they end early.
   const crowd=u=>ramp(.15,1.05,fan(u-.2)/.4-fan(u+.2)/.4)
@@ -182,7 +212,7 @@ export function basalt({seed,id,level,form,size:[W,H,D],cooling,bend,root}) {
     if(breadth(cell)<pitch*.42)continue
     const low=level0(u)-.2-.2*f()
     const q=Math.abs(u)/W*2
-    const tall=crown*(1.02-.62*q**2.6+.2*noise.fbm2(u*.62,v,3)-.17*ramp(.1*D,.5*D,v)*f())*(1-.36*crowd(u))
+    const tall=crown*(.98-.61*q**2.6+.41*noise.fbm2(u*.62,v,3)-.26*ramp(.1*D,.5*D,v)*f())*(1-.36*crowd(u))
     const upperMap=(a,b,t)=>{
       const s=t-low,A=fan(a)*ramp(0,crown*.5,s),B=.27*(b/D*2)
       const [x,,z]=map(a,b,Math.min(low,base))
@@ -190,7 +220,7 @@ export function basalt({seed,id,level,form,size:[W,H,D],cooling,bend,root}) {
     }
     if(tall<.22)continue
     column(shell,cell,{map:upperMap,from:low,to:low+tall*(.9+.15*f()),level,steps:level===2?1:2,detail:edge&&v>0,
-      joints:[],shade:shade(.5,-.09),phase:f()*4,random:f,dish:(f()-.4)*.07,weather:1,gap:.006})
+      joints:[],shade:shade(.5,-.09),phase:f()*4,dish:(f()-.4)*.07,weather:1,gap:.006})
   }
   return shell
 }
@@ -214,9 +244,10 @@ function foot(shell,W,D,top,root,level,noise,pitch,{r,f,shade,cracks,tidyCell}) 
     if(raw.length<4)continue
     const cell=tidyCell(raw,pitch),[u,v]=centroid(cell)
     const fall=Math.abs(u)/W
-    const h=top*clamp(.94-.6*fall**2-.27*ramp(D*.08,D*.62,v)+.2*noise.fbm2(u,v,2)+(f()-.5)*.13,.05,1)
-    column(shell,cell,{map:(a,b,t)=>[a*(1+.06*t),t,b],from:-root,buried:true,to:h,level,steps:1,detail:true,joints:cracks(0,h,.6),
-      shade:shade(.5),phase:f()*3,dish:(f()-.6)*.05,random:f})
+    const shelf=ramp(-.72,.24,u/W)
+    const h=top*clamp(1.48-.83*shelf-.39*fall**2-.38*ramp(D*.08,D*.62,v)+.39*noise.fbm2(u,v,2)+(f()-.5)*.22,.11,1.46)
+    column(shell,cell,{map:(a,b,t)=>[a*(1+.033*t)-.096*t,t,b+.27+.14*Math.sin(a*.91)],from:-root,buried:true,to:h,level,steps:1,detail:true,joints:cracks(0,h,.68),
+      shade:shade(.5),phase:f()*3,dish:(f()-.6)*.05})
   }
 }
 
@@ -266,6 +297,6 @@ export function drum({seed,id,level,size:[L,A,B]}) {
   // Fallen drums rest on a long face, so the axis runs along X.
   column(shell,poly,{map:(u,v,t)=>[t,u,v],from:-L/2,to:L/2,level,steps:1,detail:true,gap:0,
     joints:L>A*1.7?[(r()-.5)*L*.3]:[],shade:{dipX:(r()-.5)*.35,dipY:(r()-.5)*.35,color:(t,k)=>[tone*k,tone*k,tone*k]},
-    phase:r()*3,dish:(r()-.5)*.12*A,random:r,weather:1})
+    phase:r()*3,dish:(r()-.5)*.12*A,weather:1})
   return shell
 }

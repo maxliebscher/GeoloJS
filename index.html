@@ -7,44 +7,65 @@
 <link rel="stylesheet" href="./demo/style.css">
 </head>
 <body>
-<canvas aria-label="Interactive rock study. Drag to orbit and scroll to zoom."></canvas>
 <header>
-<div class="brand"><svg width="35" height="31" viewBox="0 0 35 31" fill="currentColor" aria-hidden="true"><path d="M1 18 13 3 26 1 32 9 19 10Z M1 21 20 13 32 12 34 17 20 19 4 26Z M5 29 21 22 34 20 30 27 17 30Z"/></svg>GeoloJS</div>
-<nav aria-label="Study"><button data-view="cabinet" aria-pressed="true">Cabinet</button><button data-view="outcrop">Outcrop</button><button data-view="cut">Section</button><button data-view="stones">Specimens</button><button data-view="field">Field edge</button></nav>
-<div class="links"><select id="environment" aria-label="Surroundings"><option value="graybox">Graybox</option><option value="woodland">Woodland</option></select><a href="https://github.com/maxliebscher/GeoloJS" aria-label="GeoloJS on GitHub">GitHub ↗</a></div>
+  <div class="primary">
+    <div class="brand"><svg width="26" height="24" viewBox="0 0 35 31" fill="currentColor" aria-hidden="true"><path d="M1 18 13 3 26 1 32 9 19 10Z M1 21 20 13 32 12 34 17 20 19 4 26Z M5 29 21 22 34 20 30 27 17 30Z"/></svg><span>GeoloJS</span></div>
+    <nav aria-label="Study">
+      <button data-view="cabinet" aria-pressed="true">Cabinet</button>
+      <button data-view="outcrop">Outcrop</button>
+      <button data-view="cut">Section</button>
+      <button data-view="stones">Specimens</button>
+      <button data-view="field">Field edge</button>
+    </nav>
+  </div>
+  <div class="actions">
+    <div id="camera" role="group" aria-label="Camera">
+      <button id="reset" title="Reset camera" aria-label="Reset camera"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5"/><path d="M2 12h5m10 0h5M12 2v5m0 10v5"/></svg></button>
+      <button id="move" title="Camera traverse" aria-label="Camera traverse" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M6 4l13 8-13 8z"/><path d="M8 5v14m8-14v14"/></svg></button>
+      <button id="turn" hidden title="Turn section around" aria-label="Turn section around"><svg viewBox="0 0 24 24"><path d="M3 8h18l-4-4M21 16H3l4 4"/></svg></button>
+    </div>
+    <button id="info" popovertarget="title" title="About this study" aria-label="About this study"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.4"/></svg></button>
+    <a href="https://github.com/maxliebscher/GeoloJS" aria-label="GeoloJS on GitHub">GitHub <svg viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
+  </div>
+  <div class="settings">
+    <div class="selection">
+      <div id="kinds" class="palette" role="group" aria-label="Formation">
+        <button data-kind="basalt" aria-pressed="true"><i></i>Basalt</button>
+        <button data-kind="concretion"><i></i>Concretions</button>
+        <button data-kind="hoodoo"><i></i>Hoodoos</button>
+        <button data-kind="tsingy"><i></i>Tsingy</button>
+        <button data-kind="tufa"><i></i>Tufa</button>
+      </div>
+      <div id="palette" class="palette" role="group" aria-label="Rock" hidden>
+        <button data-rock="sandstone" aria-pressed="true"><i></i>Sandstone</button>
+        <button data-rock="gohrisch"><i></i>Gohrisch</button>
+        <button data-rock="limestone"><i></i>Limestone</button>
+        <button data-rock="granite"><i></i>Granite</button>
+      </div>
+      <div class="parameters">
+        <select id="variant" aria-label="Form" title="Formation variant" hidden></select>
+        <select id="form" aria-label="Sandstone formation" title="Formation" hidden><option value="wall">Wall</option><option value="shelf">Shelf</option><option value="pillar">Pillar</option><option value="alcove" hidden>Alcove</option></select>
+        <label id="finish" hidden><span>Surface</span><select id="surface" aria-label="Stone surface" title="Stone surface"><option value="">Original rock</option></select></label>
+        <label id="process" hidden><b></b><span></span><input type="range" min="0" max="1" step=".01" value=".45"><span></span></label>
+        <label id="refit" hidden>Refit <input id="separation" aria-label="Separate the fractured slab" type="range" min="0" max="100" step="1" value="74"> <span>Pull out</span></label>
+        <select id="slope" aria-label="Slope" title="Slope" hidden><option value="real">Survey</option><option value="level">Level</option><option value="steep">Steep +</option><option value="reverse">Steep −</option></select>
+        <select id="environment" aria-label="Surroundings" title="Surroundings" hidden><option value="graybox">Graybox</option><option value="woodland">Woodland</option></select>
+      </div>
+    </div>
+    <div class="quality">
+      <button id="seed" title="Change seed"><span>Seed 42</span><svg viewBox="0 0 24 24"><path d="M20 6v5h-5M4 18v-5h5M5 8a8 8 0 0 1 15 3M4 13a8 8 0 0 0 15 3"/></svg></button>
+      <select id="lod" aria-label="Detail" title="Level of detail"><option value="near">Near</option><option value="mid">Mid</option><option value="far">Far</option></select>
+      <select id="profile" aria-label="Geometry budget" title="Geometry budget" hidden><option value="game">Game</option><option value="full">Full</option></select>
+      <button id="export" hidden disabled title="Download the formation as a GLB with vertex colors">GLB <svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></button>
+    </div>
+  </div>
+  <div id="stats" aria-live="polite">Building preview…</div>
+  <section id="title" popover>
+    <small id="eyebrow">Cabinet of curiosities</small>
+    <h1>Organ pipes</h1>
+    <p id="caption"></p>
+  </section>
 </header>
-<main>
-<section id="title"><small id="eyebrow">CABINET OF CURIOSITIES</small><h1>Organ pipes</h1>
-<p id="caption"></p>
-<label id="process" hidden><b></b><span></span><input type="range" min="0" max="1" step=".01" value=".45"><span></span></label>
-<label id="refit" hidden>Refit <input id="separation" aria-label="Separate the fractured slab" type="range" min="0" max="100" step="1" value="74"> Pull out</label>
-</section>
-<div id="camera"><button id="reset" title="Reset camera" aria-label="Reset camera">⌖</button><button id="move" title="Camera traverse" aria-label="Camera traverse">▷</button><button id="turn" hidden title="Turn between the cut and the outer face" aria-label="Turn section around">⇄</button></div>
-</main>
-<footer>
-<div id="kinds" class="palette" role="group" aria-label="Formation" hidden>
-<button data-kind="basalt"><i></i>Basalt</button>
-<button data-kind="concretion"><i></i>Concretions</button>
-<button data-kind="hoodoo"><i></i>Hoodoos</button>
-<button data-kind="tsingy"><i></i>Tsingy</button>
-<button data-kind="tufa"><i></i>Tufa</button>
-</div>
-<div id="palette" class="palette" role="group" aria-label="Rock">
-<button data-rock="sandstone" aria-pressed="true"><i></i>Sandstone</button>
-<button data-rock="gohrisch"><i></i>Gohrisch</button>
-<button data-rock="limestone"><i></i>Limestone</button>
-<button data-rock="granite"><i></i>Granite</button>
-</div>
-<div class="controls">
-<select id="profile" aria-label="Geometry budget"><option value="game">Game</option><option value="full">Full</option></select>
-<select id="form" aria-label="Sandstone formation"><option value="wall">Wall</option><option value="shelf">Shelf</option><option value="pillar">Pillar</option><option value="alcove" hidden>Alcove</option></select>
-<select id="variant" aria-label="Form" hidden></select>
-<select id="slope" aria-label="Slope" hidden><option value="real">Survey</option><option value="level">Level</option><option value="steep">Steep +</option><option value="reverse">Steep −</option></select>
-<select id="lod" aria-label="Detail"><option value="near">Near</option><option value="mid">Mid</option><option value="far">Far</option></select>
-<button id="seed" title="Change seed">Seed 42 ↻</button>
-<button id="export" hidden title="Export this formation as a GLB with vertex colors">GLB ↓</button>
-</div>
-<div id="stats" aria-live="polite">Building preview…</div>
-</footer>
+<canvas aria-label="Interactive rock study. Drag to orbit and scroll to zoom."></canvas>
 <script type="module" src="./demo/main.js"></script>
 </body></html>

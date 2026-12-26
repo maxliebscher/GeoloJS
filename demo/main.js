@@ -9,7 +9,8 @@ import {makePlan,setting} from './world.js'
 import {mossCover} from './moss.js'
 import {prepareAggregate} from './ground.js'
 import {cases,cabinetPlan,cabinetStage} from './cabinet.js'
-import {formations} from '../src/index.js'
+import {formations,surfaceTypes,lithologies} from '../src/index.js'
+import {surfaceMaps} from '../src/webgpu.js'
 
 const $=q=>document.querySelector(q),params=new URLSearchParams(location.search)
 const state={view:'cabinet',kind:'basalt',variant:'organ',process:.45,form:'wall',rock:'sandstone',lod:'near',slope:'real',seed:42,environment:'graybox',profile:'game'}
@@ -21,6 +22,12 @@ const views={
   field:['04 / FIELD EDGE','Six runs with a clear farm entrance',[-16,22,33],[-2.25,1,-6]]
 }
 const names={sandstone:'Red sandstone',gohrisch:'Gohrisch sandstone',limestone:'Limestone',granite:'Granite'}
+state.surface=Object.hasOwn(surfaceTypes,params.get('surface'))?params.get('surface'):''
+for(const [id,{label}] of Object.entries(surfaceTypes))$('#surface').add(new Option(label,id))
+if(state.surface) {
+  state.rock=surfaceTypes[state.surface].rock
+  state.view='outcrop'
+}
 // Links from earlier versions name a rock or form without a view.
 if(!params.has('view')&&['rock','form','slope','legacy','environment'].some(k=>params.has(k)))state.view='outcrop'
 for(const [key,allowed] of Object.entries({view:Object.keys(views),rock:Object.keys(names),form:['wall','pillar','shelf','alcove'],environment:['graybox','woodland'],
@@ -38,6 +45,12 @@ if(state.form==='alcove'&&!params.has('rock'))state.rock='gohrisch'
 if(params.has('legacy')&&state.rock==='gohrisch')state.rock='sandstone'
 if(params.has('legacy'))$('[data-rock=gohrisch]').hidden=true
 const canvas=$('canvas'),stats=$('#stats')
+const compact=matchMedia('(max-width:750px), (max-height:480px)')
+function placeStats(){
+  $(compact.matches?'#title':'header').append(stats)
+}
+compact.addEventListener('change',placeStats)
+placeStats()
 const separation=$('#separation')
 if(params.has('pull'))separation.value=params.get('pull')
 const renderer=new T.WebGPURenderer({canvas,antialias:true,forceWebGL:params.has('gl')})
@@ -69,7 +82,7 @@ const scans=!params.has('synthetic')
 const weather=weatherTexture()
 let laminae,erosionMap,sandstoneRelief
 let world,revision=0,frame=0,last=-Infinity,motion=null,ready=false,completed=0
-let section=null
+let section=null,changingSurface=false
 // Exploded view of the same joint at the section plane. Translation only.
 // Update the contiguous range for the slice without rebuilding the wall.
 function refit() {
@@ -116,14 +129,19 @@ function draw(time) {
   }
   // Keep the inspection volume clear when the framing has to move back
   // on a narrow screen, or the user dollies out to see the entire cut.
-  if(scene.fog?.isFog&&!['outcrop','cabinet'].includes(state.view)) {
+  if(scene.fog?.isFog&&state.view==='outcrop') {
+    // A portrait camera moves well beyond the desktop fog cutoff.
+    const distance=camera.position.distanceTo(controls.target)
+    scene.fog.near=Math.max(11.9,distance+1.6)
+    scene.fog.far=Math.max(38,scene.fog.near+21)
+  }else if(scene.fog?.isFog) {
     const span=camera.position.distanceTo(controls.target)
     scene.fog.near=span+.54
     scene.fog.far=span+(state.view==='cut'?10:7)
   }
   if(motion&&world?.userData.phase)world.userData.phase.value=(time-motion.start)*.001
   renderer.render(scene,camera)
-  if(completed&&completed===revision){
+  if(completed&&completed===revision&&!changingSurface){
     canvas.dataset.ready='true'
     sessionStorage.removeItem('geolo:context-retries')
   }
@@ -131,7 +149,12 @@ function draw(time) {
   canvas.dataset.draws=info.drawCalls
   canvas.dataset.frames=Number(canvas.dataset.frames||0)+1
 }
-function stop(){motion=null;$('#move').textContent='▷'}
+function setMotion(active){
+  const button=$('#move')
+  button.setAttribute('aria-pressed',String(active))
+  button.title=active?'Stop camera traverse':'Camera traverse'
+}
+function stop(){motion=null;setMotion(false)}
 function turnSection() {
   if(state.view!=='cut')return
   stop()
@@ -181,17 +204,21 @@ function reset() {
   }else if(camera.aspect<1.28&&state.view==='cabinet'){
     camera.position.sub(controls.target).multiplyScalar(Math.min(3.2,1.5/camera.aspect)).add(controls.target)
   }else if(camera.aspect<1.28) camera.position.sub(controls.target).multiplyScalar(Math.min(2.2,1.28/camera.aspect)).add(controls.target)
+  if(!params.has('clean')&&camera.aspect>=1.28){
+    const scale={cabinet:1.08,outcrop:1.15,cut:1.07}[state.view]
+    if(scale)camera.position.sub(controls.target).multiplyScalar(scale).add(controls.target)
+  }
   controls.update()
   invalidate()
 }
 function resize() {
   const portrait=camera.aspect<1.1
-  camera.aspect=innerWidth/innerHeight
-  if(scene.fog?.isFog&&state.view==='outcrop')scene.fog.near=camera.aspect<1.1?20:12.1
+  const width=Math.max(1,canvas.clientWidth),height=Math.max(1,canvas.clientHeight)
+  camera.aspect=width/height
   camera.updateProjectionMatrix()
   const budget=camera.aspect<.93?1120000:2250000
-  renderer.setPixelRatio(Math.min(1.75,devicePixelRatio,Math.max(1,Math.sqrt(budget/(innerWidth*innerHeight)))))
-  renderer.setSize(innerWidth,innerHeight,false)
+  renderer.setPixelRatio(Math.min(1.75,devicePixelRatio,Math.max(1,Math.sqrt(budget/(width*height)))))
+  renderer.setSize(width,height,false)
   if(world&&portrait!==(camera.aspect<1.1))reset()
   invalidate()
 }
@@ -238,6 +265,27 @@ function loadMaps(rock) {
   return Promise.all([textures.get(source),rock==='gohrisch'?sandstoneRelief:erosionMap])
     .then(([[map,normal],surface])=>[map,normal,surface])
 }
+// Only bake selected surfaces. Share the pair across views and all LODs.
+const finishes=new Map()
+function loadFinish(type) {
+  if(!finishes.has(type)){
+    const job=new RefinementWorker(()=>new Worker(new URL('./bake-surface.js',import.meta.url),{type:'module'}))
+    finishes.set(type,job.build({type,size:512,seed:421}).then(data=>{
+      const maps=surfaceMaps(data),mean=[0,0,0]
+      for(let j=0;j<data.albedo.length;j+=4)for(let i=0;i<3;i++)mean[i]+=data.albedo[j+i]
+      maps.mean=mean.map(sum=>sum/(255*data.size*data.size))
+      return maps
+    }).catch(error=>{finishes.delete(type);throw error}))
+  }
+  return finishes.get(type)
+}
+function tintGravel(group,mat,rock) {
+  const mean=mat.userData.surfaceMean
+  for(const item of group.children) {
+    const tint=item.material?.userData.gravelTint
+    if(tint)tint.value.set(...(mean?mean.map((v,i)=>v/lithologies[rock].color[i]):[1,1,1]))
+  }
+}
 async function material(rock) {
   if(params.has('raw'))return new T.MeshStandardMaterial({vertexColors:true,roughness:.92})
   const wild=state.view==='outcrop',cabinet=state.view==='cabinet'
@@ -246,8 +294,18 @@ async function material(rock) {
   const sandstone=rock==='sandstone'||rock==='gohrisch'
   const formation=sandstone&&(wild||state.view==='cut')?state.form:'wall'
   const waterline=cabinet?cases[state.kind].forms[state.variant].water??null:wild?-.09:null
-  const key=rock+'/'+wild+'/'+waterline+'/'+cabinet+'/'+occlusion+'/'+sourceCoordinates+'/'+formation
+  const finish=cabinet||params.has('legacy')?'':state.surface
+  const key=[rock,wild,waterline,cabinet,occlusion,sourceCoordinates,formation,finish].join('/')
   if(!materials.has(key)) materials.set(key,(async()=>{
+    const joints=occlusion&&!cabinet&&(formation==='wall'||rock==='gohrisch')
+    if(finish){
+      const surface=await loadFinish(finish)
+      const dry=['varnish','laterite','dune'].includes(finish)
+      const mat=stoneMaterial(rock,{surface,weather,waterline,sourceCoordinates,occlusion,joints,
+        moss:wild&&!dry?.38:0,debug:params.get('debug')})
+      mat.userData.surfaceMean=surface.mean
+      return mat
+    }
     const [map,normalRoughness,normalHeight]=await loadMaps(rock)
     const erosion=normalHeight?{normalHeight,tile:rock==='gohrisch'?.72:1,strength:{granite:.65,basalt:.5,concretion:.34,badland:.62,karst:.5}[rock]??(rock==='gohrisch'?1.14:.89),
       stochastic:occlusion&&params.has('stochastic')}:null
@@ -255,8 +313,8 @@ async function material(rock) {
     return stoneMaterial(rock,{strength:cabinet?{basalt:.4,karst:.35}[rock]??.55:.87,map,normalRoughness,weather,erosion,waterline,
       tile:scans&&sandstone?2.38:undefined,faceScan:scans&&sandstone,
       moss:cabinet?({basalt:.52,karst:.3,concretion:.5,tufa:.4}[rock]??0):wild?(rock==='gohrisch'?.52:.94):occlusion?0:.32,debug:params.get('debug'),occlusion,sourceCoordinates,
-      joints:occlusion&&!cabinet&&(formation==='wall'||rock==='gohrisch'),formation,laminae:rock==='sandstone'?laminae:null})
-  })())
+      joints,formation,laminae:rock==='sandstone'?laminae:null})
+  })().catch(error=>{materials.delete(key);throw error}))
   return materials.get(key)
 }
 function dispose(root) {
@@ -278,17 +336,20 @@ async function legacy() {
 }
 async function build(home=false) {
   const token=++revision
+  changingSurface=false
   worker.cancel()
   delete canvas.dataset.ready
   const {view,rock,lod,environment}=state
   const stage=view==='outcrop'&&environment==='graybox'
   section=null
-  $('#refit').hidden=true
+  $('#export').disabled=true
   stats.textContent='Building '+lod+'…'
   const cabinet=view==='cabinet'
   document.body.classList.toggle('cabinet',cabinet)
   $('#kinds').hidden=$('#variant').hidden=$('#process').hidden=$('#export').hidden=!cabinet
   $('#palette').hidden=cabinet
+  $('#finish').hidden=cabinet||params.has('legacy')||params.has('raw')
+  $('#surface').value=state.surface
   if(cabinet)labels()
   $('#slope').hidden=view!=='field'
   $('#environment').hidden=view!=='outcrop'
@@ -307,7 +368,8 @@ async function build(home=false) {
   $('#form').value=state.form
   for(const key of ['view','rock','kind']) for(const el of document.querySelectorAll('[data-'+key+']'))
     el.setAttribute('aria-pressed',el.dataset[key]===state[key])
-  $('#seed').textContent='Seed '+state.seed+' ↻'
+  $('#seed span').textContent='Seed '+state.seed
+  $('#seed').title='Change seed (current '+state.seed+')'
   $('#lod').value=lod;$('#slope').value=state.slope
   const mat=material(cabinet?formations[state.kind].rock:rock)
   const gravel=view==='outcrop'?prepareAggregate(rock):null
@@ -315,6 +377,8 @@ async function build(home=false) {
   const tiers=!game&&home&&['outcrop','cut'].includes(view)&&lod!=='far'&&!params.has('legacy')?['far',lod]:[lod]
   for(const tier of tiers) {
     const plan=cabinet?cabinetPlan(state):makePlan({...state,lod:tier})
+    const slice=view==='cut'&&plan.cliff?.detach&&!params.has('legacy')
+    $('#refit').hidden=!slice
     if(plan.cliff&&params.has('dense'))plan.cliff.targetTriangles=0
     plan.joints=!cabinet&&view!=='field'&&!params.has('legacy')&&!params.has('raw')&&
       (rock!=='sandstone'||view==='stones'||state.form==='wall')
@@ -323,7 +387,6 @@ async function build(home=false) {
     const [result,surface,aggregate]=await Promise.all([params.has('legacy')?legacy():worker.build({...plan,revision:token}),mat,gravel])
     if(!result||token!==revision)return
     const elapsed=performance.now()-t
-    const slice=view==='cut'&&plan.cliff?.detach&&!params.has('legacy')
     if(slice) {
       // The exploded slab does not touch the studio ground. Remove the
       // placement shadow and preserve even illumination on its cut face.
@@ -332,6 +395,7 @@ async function build(home=false) {
       for(let j=0;j<ranges[0].vertices;j++)visibility[j]=.5+.5*normals[3*j+1]
     }
     const next=cabinet?cabinetStage(plan,state,weather):setting(plan,view,result,weather,aggregate,camera,environment)
+    if(view==='outcrop')tintGravel(next,surface,rock)
     if(view==='outcrop'&&!elbe&&!game&&!params.has('debug')&&!params.has('raw')&&!params.has('flatMoss')) {
       const moss=mossCover(plan,result,weather)
       if(moss){moss.layers.set(1);next.add(moss)}
@@ -350,7 +414,6 @@ async function build(home=false) {
       }
       if(slice) {
         section={geometry:m.geometry,range:cell.ranges[0]}
-        $('#refit').hidden=false
         refit()
       }
       m.castShadow=m.receiveShadow=true;m.userData.shared=!params.has('raw')
@@ -393,8 +456,7 @@ async function build(home=false) {
     dispose(world)
     world=next;scene.add(next)
     if(home&&tier===tiers[0])reset()
-    $('#eyebrow').textContent=views[view][0]
-    if(!cabinet)$('h1').textContent=names[rock]
+    if(!cabinet)surfaceTitle()
     const captions={shelf:'Thin beds and a projecting ledge',pillar:'An isolated pillar split by steep joints'}
     if(!cabinet)$('#caption').textContent=slice?'Slide the slab along the exposed cut':view!=='outcrop'?views[view][1]:
       elbe?(state.form==='alcove'?'A sheltered alcove with honeycomb weathering':'Dark ledges and pale, undercut beds'):
@@ -406,6 +468,7 @@ async function build(home=false) {
     invalidate()
     if(tier===lod) {
       completed=token
+      $('#export').disabled=!cabinet
       canvas.dataset.rockTriangles=triangles
     }
   }
@@ -442,8 +505,11 @@ function show(kind,variant) {
 for(const b of document.querySelectorAll('[data-kind]'))b.onclick=()=>show(b.dataset.kind)
 $('#variant').onchange=e=>show(state.kind,e.target.value)
 $('#export').onclick=async()=>{
+  const token=revision
   try {
     const {GLTFExporter}=await import('three/addons/exporters/GLTFExporter.js')
+    if(token!==revision||token!==completed)return
+    const filename=['geolojs',state.kind,state.variant,state.seed,state.lod].join('-')+'.glb'
     const group=new T.Group()
     for(const m of world.children)if(m.userData.ranges) {
       const g=new T.BufferGeometry()
@@ -456,7 +522,7 @@ $('#export').onclick=async()=>{
     const data=await new GLTFExporter().parseAsync(group,{binary:true})
     const link=document.createElement('a')
     link.href=URL.createObjectURL(new Blob([data],{type:'model/gltf-binary'}))
-    link.download=['geolojs',state.kind,state.variant,state.seed,state.lod].join('-')+'.glb'
+    link.download=filename
     link.click()
     setTimeout(()=>URL.revokeObjectURL(link.href),4000)
   }catch(e){fail(e)}
@@ -467,6 +533,30 @@ function select(key,value) {
   stop()
   state[key]=value
   build(key==='view'||key==='rock'||key==='seed'||key==='form').catch(fail)
+}
+function surfaceTitle(){
+  const finish=$('#finish').hidden?null:surfaceTypes[state.surface]
+  $('h1').textContent=finish?.label??names[state.rock]
+  $('#eyebrow').textContent=views[state.view][0]+(finish?' · '+names[state.rock].toUpperCase()+' FORM':'')
+}
+// A material change must not re-extract the cliff or reset the camera.
+$('#surface').onchange=async e=>{
+  state.surface=e.target.value
+  if(!world||completed!==revision)return build().catch(fail)
+  const before=revision,type=state.surface
+  changingSurface=true
+  delete canvas.dataset.ready
+  try {
+    const mat=await material(state.rock)
+    if(before!==revision||type!==state.surface)return
+    for(const item of world.children)if(item.userData.ranges)item.material=mat
+    tintGravel(world,mat,state.rock)
+    surfaceTitle()
+    changingSurface=false
+    invalidate()
+  }catch(error){
+    if(before===revision&&type===state.surface){changingSurface=false;fail(error)}
+  }
 }
 for(const key of ['rock','view'])for(const b of document.querySelectorAll('[data-'+key+']'))b.onclick=()=>select(key,b.dataset[key])
 for(const key of ['lod','slope','form','environment','profile'])$('#'+key).onchange=e=>select(key,e.target.value)
@@ -484,12 +574,12 @@ $('#move').onclick=()=>{
     motion.aim=path(controls.target,[[-1.55,1.35,1.46],[-1.62,.75,1.75],[-.62,.08,3.84],
       [1.13,.077,4.87],[2.91,.02,6.52],[3.46,.14,6.29],[2.88,.62,3.83],[.74,1.4,1.44],[-.59,1.56,1.32]])
   }
-  $('#move').textContent='Ⅱ'
+  setMotion(true)
   invalidate()
 }
 controls.addEventListener('change',invalidate)
 controls.addEventListener('start',stop)
-addEventListener('resize',resize)
+const layout=new ResizeObserver(()=>{if(ready)resize()})
 canvas.addEventListener('webglcontextlost',event=>{
   event.preventDefault()
   ready=false
@@ -503,11 +593,12 @@ canvas.addEventListener('webglcontextlost',event=>{
   setTimeout(()=>location.reload(),350)
 })
 async function start(){
+  if(params.has('clean'))document.body.classList.add('clean')
   await renderer.init()
   canvas.dataset.backend=renderer.backend.isWebGPUBackend?'WebGPU':'WebGL 2'
   resize()
   ready=true
-  if(params.has('clean'))document.body.classList.add('clean')
+  layout.observe(canvas)
   if(params.has('qa'))window.study={scene,camera,renderer,controls,state,build,reset,invalidate,T,sun,loadMaps,weather,stoneMaterial}
   await build(true)
 }

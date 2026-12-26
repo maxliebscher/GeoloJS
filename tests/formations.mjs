@@ -52,6 +52,18 @@ test('seed, id and process change the shape. Equal input does not',()=>{
   assert.throws(()=>formation({kind:'hoodoo',count:0}),RangeError)
 })
 
+test('basalt keeps every column and break plane when switching detail',()=>{
+  for(const form of ['rosette','organ','causeway']) {
+    const plan=lod=>{
+      const {parts,rockPositions:p}=formation({kind:'basalt',form,lod,seed:73})
+      // Column cap centres are written last, in unbent rock coordinates.
+      return parts.map(({vertex,vertices})=>Array.from(p.subarray(3*(vertex+vertices-2),3*(vertex+vertices))))
+    }
+    const near=plan('near')
+    for(const lod of ['mid','far'])assert.deepEqual(plan(lod),near)
+  }
+})
+
 test('fast cooling makes slimmer and more columns',()=>{
   assert.ok(columnWidth(0)>columnWidth(.5)&&columnWidth(.5)>columnWidth(1))
   const count=cooling=>formation({form:'causeway',lod:'far',cooling}).parts.length

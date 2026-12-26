@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu'
-import {attribute,cameraViewMatrix,float,mix,normalWorldGeometry,positionWorld,smoothstep,texture,vec2,vec3,dFdx,dFdy} from 'three/tsl'
+import {attribute,cameraViewMatrix,float,mix,normalWorldGeometry,positionWorld,smoothstep,texture,vec2,vec3,dFdx,dFdy,uniform} from 'three/tsl'
 import {gravelMaps,gravelCoverage} from '../src/three.js'
 import {RefinementWorker} from '../src/client.js'
 
@@ -112,7 +112,9 @@ export function substrate(plan,view,result,weather,aggregate,stage=false) {
       const edge=distance.add(broad.g.sub(.5).mul(.32)).add(grain.r.sub(.5).mul(.29)).add(sand.sub(.5).mul(.18))
       const path=stage?smoothstep(.48,.74,edge).oneMinus():smoothstep(.35,.8,edge).oneMinus()
       const uv=p.xz.div(map.userData.metresPerTile).add(broad.rg.sub(.5).mul(.037))
-      const coarse=texture(map,uv).rgb
+      const tint=uniform(new T.Vector3(1,1,1))
+      mat.userData.gravelTint=tint
+      const coarse=texture(map,uv).rgb.mul(tint)
       const slopes=texture(normalMap,uv).xy.mul(2).sub(1)
       const grit=coarse.mul(vec3(.59,.62,.65)).mul(value.mul(.92).add(.61))
       color=mix(color,grit,path.mul(stage?.84:1))

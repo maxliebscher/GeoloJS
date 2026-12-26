@@ -1,9 +1,13 @@
 import type {MeshStandardNodeMaterial,Node,Texture} from 'three/webgpu'
-import type {Rock} from './index.js'
+import type {Rock,StoneSurface,SurfaceData} from './index.js'
+import type {DataTexture} from 'three/webgpu'
+export interface SurfaceMaps { type:StoneSurface;map:DataTexture;normalRoughness:DataTexture;tile:number }
+export function surfaceMaps(data:SurfaceData):SurfaceMaps
 export function weatherTexture(size?:number,seed?:number):Texture
 export function laminaTexture(size?:number,seed?:number):Texture
 export function sandstonePoreTexture(size?:number,seed?:number):Texture
 export interface StoneMaterialOptions {
+  surface?:SurfaceMaps
   map?:Texture
   normalMap?:Texture
   roughnessMap?:Texture

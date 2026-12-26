@@ -55,16 +55,39 @@ async function run(mode){
     await page.screenshot({path:dir+'/'+name+'.jpg',quality:90})
   }
   await shot(mode)
+  if(mode==='all'||mode==='gpu'||mode==='quick'){
+    const current=()=>page.evaluate(()=>{
+      const body=study.scene.children.at(-1).children.find(m=>m.userData.ranges)
+      return [body.geometry.uuid,study.camera.position.toArray(),body.material.uuid]
+    })
+    const before=await current()
+    // A cold worker result must never restore a finish the user skipped.
+    await page.evaluate(()=>{
+      const menu=document.querySelector('#surface')
+      for(const value of ['travertine','gneiss']){
+        menu.value=value
+        menu.dispatchEvent(new Event('change'))
+      }
+    })
+    await ready()
+    const after=await current()
+    assert.deepEqual(after.slice(0,2),before.slice(0,2))
+    assert.notEqual(after[2],before[2])
+    assert.equal(await page.locator('h1').innerText(),'Banded gneiss')
+    await page.selectOption('#surface','')
+    await ready()
+    assert.deepEqual(await current(),before)
+  }
   if(mode==='all'||mode==='gpu'||mode==='detail'){
     const before=await page.evaluate(()=>study.camera.position.toArray())
     await page.click('#move')
     await page.waitForFunction(p=>study.camera.position.distanceTo(new study.T.Vector3(...p))>.08,before)
     if(mode==='detail'){
-      await page.waitForFunction(()=>document.querySelector('#move').textContent==='▷',null,{timeout:45000})
+      await page.waitForFunction(()=>document.querySelector('#move').getAttribute('aria-pressed')==='false',null,{timeout:45000})
       assert.ok(await page.evaluate(p=>study.camera.position.distanceTo(new study.T.Vector3(...p))<1e-5,before))
     }else{
       await page.click('#move')
-      assert.equal(await page.locator('#move').textContent(),'▷')
+      assert.equal(await page.locator('#move').getAttribute('aria-pressed'),'false')
     }
     await page.click('#reset')
     await ready()
@@ -120,11 +143,17 @@ async function run(mode){
     assert.ok(idle<=1,'static scenes do not redraw, saw '+idle)
     await page.setViewportSize({width:390,height:844})
     await shot(mode+'-phone')
-    const boxes=await page.evaluate(()=>['#kinds','#variant','#process','#seed','#export'].map(q=>{
+    await page.click('#info')
+    assert.ok(await page.locator('#title #stats').isVisible())
+    await page.keyboard.press('Escape')
+    assert.ok(await page.locator('#title').isHidden())
+    const boxes=await page.evaluate(()=>['nav','#kinds','#variant','#process','#seed','#export','#camera','#info'].map(q=>{
       const r=document.querySelector(q).getBoundingClientRect()
       return {q,left:r.left,right:r.right,top:r.top,bottom:r.bottom}
     }))
-    for(const b of boxes)assert.ok(b.right-b.left>20&&b.left>=0&&b.right<=390&&b.top>=0&&b.bottom<=844,b.q+' stays on a phone screen')
+    const top=await page.locator('canvas').evaluate(c=>c.getBoundingClientRect().top)
+    assert.ok(top<=165,'phone controls stay in four rows')
+    for(const b of boxes)assert.ok(b.right-b.left>20&&b.left>=0&&b.right<=390&&b.top>=0&&b.bottom<=top,b.q+' stays above the phone viewport')
     console.log('PASS idle and phone layout')
     // Links from earlier releases still open the outcrop.
     await page.setViewportSize({width:1280,height:800})

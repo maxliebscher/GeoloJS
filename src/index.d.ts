@@ -1,6 +1,17 @@
 export type Rock = 'sandstone' | 'gohrisch' | 'limestone' | 'granite' | 'basalt' | 'concretion' | 'badland' | 'karst' | 'tufa'
 export type Kind = 'field' | 'chip' | 'talus' | 'menhir' | 'capstone' | 'boulder' | 'slab' | 'pebble' | 'drum'
 export type Tier = 'near' | 'mid' | 'far'
+export type StoneSurface = 'gneiss' | 'slate' | 'marble' | 'feldspar' | 'dune' | 'travertine' | 'lava' | 'conglomerate' | 'laterite' | 'varnish'
+export const surfaceTypes: Readonly<Record<StoneSurface,Readonly<{label:string;tile:number;rock:Rock}>>>
+export interface SurfaceData {
+  type:StoneSurface
+  size:number
+  tile:number
+  albedo:Uint8Array
+  normalRoughness:Uint8Array
+  heightRange:[number,number]
+}
+export function surfaceData(type:StoneSurface,options?:{size?:number;seed?:number}):SurfaceData
 export type XZ = [number, number]
 export type XYZ = [number, number, number]
 export interface Grid {origin: XZ; step: XZ; rows: number[][]}

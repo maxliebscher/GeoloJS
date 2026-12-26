@@ -6,7 +6,7 @@ import {weld,meshCells} from './network.js'
 
 const unit=p=>{const l=Math.hypot(...p)||1;return p.map(v=>v/l)}
 // Linear factors relative to the pale mudstone base color.
-const tones={vein:[2.32,1.72,.72],spar:[2.7,2.35,1.55],rim:[.6,.33,.17],mud:[.72,.64,.55],crust:[1.02,1,.95]}
+const tones={vein:[1.76,1.46,1.04],spar:[2.17,2,1.71],rim:[.6,.455,.32],mud:[.72,.64,.55],crust:[1.02,1,.95]}
 
 // Spherical Voronoi from the hull of the sites. The counts stay below 80.
 function sphereCells(n,random) {
@@ -142,11 +142,12 @@ function split(shell,options,center,normal,offset) {
   const {cells}=crackNetwork(outline,R*(level===2?.72:.5),r,{relax:1,jitter:1})
   const pinned=([x,y])=>Math.hypot(x,y)>R*(Math.cos(Math.PI/sides)-.002)
   const network=weld(cells.filter(c=>c.length>2).map(c=>c.map(p=>[p.x,p.y])),{tolerance:R*1e-6,merge:R*.075,pinned})
-  const w0=R*(.03+.105*shrinkage)
+  const w0=R*(.018+.082*shrinkage)
   const width=([x,y])=>{
     const d=Math.hypot(x,y)/R
     // Shrinkage cracks gape at the centre and pinch out before the rind.
-    return Math.max(R*.004,w0*Math.max(0,1-d**1.8)*(.62+.75*(noise.fbm2(x/R*2.3+4,y/R*2.3,2)+.4)))
+    const vein=noise.fbm2(x/R*2.3+4,y/R*2.3,2)
+    return Math.max(R*.004,w0*Math.max(0,1-d**1.8)*clamp(.79+1.23*vein,.17,1.44))
   }
   const tint=network.loops.map(()=>.84+.32*r())
   const world=(x,y,z)=>e.map((v,k)=>(m[0]+x)*v+(m[1]+y)*f[k]+(offset+z)*normal[k])
@@ -245,8 +246,9 @@ function trovant(shell,{seed,id,level,size:[W,H,D],growth}) {
   const field=(x,y,z)=>{
     let d=1e3
     for(const [a,b,c,s] of balls)d=smin(d,Math.hypot(x-a,y-b,z-c)-s,.105)
-    // Cemented laminae stand proud as soft horizontal collars.
-    return d-.0115*Math.sin(y*31+1.4*noise.fbm3(x*2,y*2,z*2,2))-.021*noise.fbm3(x*2.6,y*2.6,z*2.6,3)
+    // Uneven cementation leaves a broken lip on the resistant side.
+    const seam=noise.fbm3(x*2.7,y*12,z*2.7,2)
+    return d-.016*seam-.034*noise.fbm3(x*2.6,y*2.6,z*2.6,3)
   }
   const {p,f}=sphere([4,3,2][level])
   shell.body(()=>{

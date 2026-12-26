@@ -31,44 +31,57 @@ function tower(shell,{x,z,top,radius,form,beds,level,noise,r,erosion,root,lean,c
   const turn=r()*6.28,flat=.78+.3*r(),facets=3+Math.floor(r()*3),phase=r()*50
   const rills=3+Math.floor(r()*3),gullies=Array.from({length:3},()=>[r()*6.28,.16+.2*r(),.12+.2*r()])
   const goblin=form==='goblins',cone=form==='chimneys',table=form==='mushroom'
-  const neck=goblin?.55+.12*r():table?.52:.9
-  const heads=.76+.1*r()
+  const neck=table?.52:.9
+  const heads=.70+.16*r()
+  const shoulder=.39+.56*r(),cut=.12+.21*r(),width=.155+.115*r()
+  const strike=turn+.6
+  // A remnant of a jointed wall has broad, persistent fracture faces.
+  // Vary the width of the protected side independently of the bedding.
+  const flank=cone?.26:goblin?.32:table?.4:.24
   const profile=s=>{
-    if(cone)return lerp(1.5,.36-.13*erosion,clamp(s)**.8)+.35*ramp(.08,-.1,s)
+    if(cone)return lerp(1.58,.43-.12*erosion,clamp(s)**(.58+.35*shoulder))+.35*ramp(.08,-.1,s)
     if(goblin) {
-      const head=Math.exp(-(((s-heads)/.2)**2)),body=Math.exp(-(((s-.14)/.27)**2))
-      return .48-.25*erosion+.62*head+.62*body
+      const head=Math.exp(-(((s-heads)/width)**2))
+      return .68-.22*erosion+shoulder*.63*head+(.26+.36*cut)*ramp(.42,-.07,s)
     }
-    if(table)return lerp(1.12,.52-.24*erosion,ramp(-.05,neck,s))+.95*ramp(neck,.74,s)*(1-.18*ramp(.8,1,s))
-    return (1.04-.36*s)*(1+.62*ramp(.24,-.05,s))
+    if(table)return lerp(1.13,.54-.21*erosion,ramp(-.05,neck,s))+.96*ramp(neck,.74,s)*(1-.32*ramp(.8,1,s))
+    return (1.07-.38*s)*(1+.9*ramp(.47,-.05,s))*(1-cut*ramp(shoulder,1.08,s))
   }
   const sway=s=>[lean[0]*s*s+.12*radius*Math.sin(s*5+phase),lean[1]*s*s+.12*radius*Math.cos(s*4.3+phase)]
   // The sampled ring depends on height, bed and joint block. Resistant beds
   // break along flat facets, soft beds wash into narrow vertical rills.
   const ring=(y,bed,exposure,shrink=1)=>{
     // Chalk beds differ little. Strong ledges would leave a thin brim.
-    const hard=table?bed.hard*.25:bed.hard
+    const hard=bed.hard*(table?.12:cone?.3:goblin?.46:.82)
     const s=y/top,R=radius*profile(s)*shrink,[dx,dz]=sway(clamp(s,0,1)),out=[]
     for(let k=0;k<n;k++) {
       const a=k/n*2*Math.PI,b=a+turn
       const facet=Math.cos(Math.PI/facets)/Math.cos(((b%(2*Math.PI/facets))+2*Math.PI/facets)%(2*Math.PI/facets)-Math.PI/facets)
-      const plan=lerp(1,facet*1.16,goblin?.18:cone?.2:table?.3:.58)
+      const side=Math.cos(a-strike)
+      const abrasion=flank*ramp(.22,1,side)*ramp(.17,.95,s)
+      const plan=lerp(1,facet*1.16,goblin?.42:cone?.51:table?.42:.72)-abrasion
       const cx=Math.cos(a),cz=Math.sin(a)
       // Joint blocks drop out of a ledge one by one, so its overhang runs
       // only part of the way around the tower.
       const block=bed.hard?noise.fbm3(cx*1.5+bed.id*3.7,phase,cz*1.5,2):0
-      const keep=ramp(-.34,.12,block)
-      const wash=(1-hard)*(goblin?.02:.05)*Math.abs(Math.sin(b*rills*.5+s*1.3))
+      const keep=ramp(-.08,.32,block)
+      const wash=(goblin?.024:.065)*Math.abs(Math.sin(b*rills*.5+s*1.3))
       let gully=0
       for(const [at,width,depth] of gullies) {
         const turnTo=Math.atan2(Math.sin(a-at-.35*Math.sin(s*4+at)),Math.cos(a-at-.35*Math.sin(s*4+at)))
         gully+=depth*Math.exp(-((turnTo/width)**2))
       }
       const weather=(goblin?.2:table?.13:.15)*noise.fbm3(cx*1.3+phase,y*(goblin?1.15:.8),cz*1.3,3)+.04*noise.fbm3(cx*3.6,y*2.7+phase,cz*3.6,2)-
-        gully*(goblin?.45:table?.5:1)*(1-.55*hard)
-      const bite=bed.hard?hard*(.1+.15*erosion)*(goblin?.1:cone?.22:table?.14:1)*keep*(1+block):-(.03+.13*erosion)*exposure*(goblin?.12:cone?.2:table?.16:1)
-      const d=R*Math.max(.24,plan*(1+bite+weather)-wash)
-      const heave=clamp(s*4)*top*(goblin?.05*ramp(1.12,.8,s):.016)*noise.fbm3(cx*1.2+phase,bed.id*(goblin?.05:.7),cz*1.2,2)
+        gully*(goblin?.54:table?.5:1.08)
+      // Thin bands stain the wall but cannot carry a projecting shelf.
+      // Bound the radial overhang by the thickness of the surviving bed.
+      const support=Math.min(1,(bed.y1-bed.y0)*.44/Math.max(.001,R))
+      const bite=bed.hard?Math.min(support,hard*(.069+.109*erosion)*keep*(1+block)):
+        -(.014+.038*erosion)*exposure*(goblin||cone||table?.18:1)*keep
+      const face=1+flank*.46*noise.fbm3(cx*1.75+phase,s*2.1,cz*1.75,2)
+      const d=R*Math.max(.32,plan*(1+bite+weather)*face-wash)
+      // Continuous down the face so thin beds cannot cross their neighbours.
+      const heave=clamp(s*4)*top*(goblin?.052:table?.044:.019)*noise.fbm3(cx*1.2+phase,s*1.6,cz*1.2,2)
       out.push([x+dx+cx*d,y+heave,z+dz+cz*d*flat])
     }
     return out
@@ -77,7 +90,9 @@ function tower(shell,{x,z,top,radius,form,beds,level,noise,r,erosion,root,lean,c
     const drift=.93+.2*noise.fbm3(point[0]*1.1,point[1]*4.2,point[2]*1.1,3)
     // Iron-rich mud from the beds above streaks the paler layers.
     const run=ramp(.05,.45,noise.fbm3(point[0]*3.1,point[1]*.35,point[2]*3.1,2))
-    return bed.color.map((v,j)=>v*drift*k*(1-run*[.1,.17,.2][j]))
+    const matrix=palettes[form].soft[0]
+    const retention=(bed.hard?.38:.73)*(1-.64*run)
+    return bed.color.map((v,j)=>lerp(matrix[j],v,retention)*drift*lerp(1,k,.46)*(1-run*[.08,.16,.21][j]))
   }
   shell.body(()=>{
     const rings=[],add=(y,bed,exposure,k,shrink)=>rings.push(ring(y,bed,exposure,shrink).map(q=>shell.vertex(q,paint(q,bed,k))))
@@ -90,9 +105,9 @@ function tower(shell,{x,z,top,radius,form,beds,level,noise,r,erosion,root,lean,c
         if(bed.hard||y0<=-root)add(lerp(y0,y1,.5),bed,1,1)
         else if(h>top*.07)add(lerp(y0,y1,.55),bed,1,.95)
       }else if(bed.hard) {
-        add(y0+e*.35,bed,1,.8,.965);if(level===0)add(y0+e*1.6,bed,1,1)
+        add(y0+e*.35,bed,1,.8,.994);if(level===0)add(y0+e*1.6,bed,1,1)
         add(y1-e,bed,1,1.05)
-        if(level===0)add(y1-e*.15,bed,1,1.12,.965)
+        if(level===0)add(y1-e*.15,bed,1,1.12,.993)
       }else {
         add(y0+e*.6,bed,.45,1.04)
         if(level===0)add(lerp(y0,y1,.4),bed,.85,1)
@@ -115,7 +130,7 @@ function tower(shell,{x,z,top,radius,form,beds,level,noise,r,erosion,root,lean,c
   })
   if(!cap)return
   const [dx,dz]=sway(1)
-  const y=top+radius*profile(1)*.02,R=radius*profile(1)
+  const R=radius*profile(1),y=top-R*.12
   block(shell,[x+dx+(r()-.5)*R*.3,y,z+dz+(r()-.5)*R*.3],cap*R*(cone?1.75:1.18+.34*erosion),R*(cone?1.25:.62),palettes[form].cap,{level,noise,r})
 }
 
@@ -173,10 +188,10 @@ export function hoodoo({seed,id,level,form,size:[W,H,D],erosion,count,root}) {
       if(d>best){best=d;x=a;z=b}
     }
     placed.push({x,z,radius})
-    const tilt=form==='chimneys'?.02:.05
+    const tilt=form==='chimneys'?.057:form==='goblins'?.15:.085
     tower(shell,{x,z,top,radius,form,beds,level,noise,r:rand,erosion,root,
       lean:[(rand()-.5)*2*tilt*top,(rand()-.5)*2*tilt*top],
-      cap:form==='chimneys'?(rand()<.85?.95+.35*rand():0):form==='spires'?(rand()<.62?1:0):0})
+      cap:form==='chimneys'?(rand()<.77?.78+.47*rand():0):form==='spires'?(rand()<.29?.8+.32*rand():0):0})
   }
   if(form==='spires'||form==='chimneys')ridge(shell,{W,H,D,placed,beds,level,noise,root,form})
   return shell
@@ -188,7 +203,7 @@ function ridge(shell,{W,H,D,placed,beds,level,noise,root,form}) {
   const height=(x,z)=>{
     let h=0
     for(const p of placed)h=Math.max(h,Math.exp(-(((x-p.x)**2+(z-p.z)**2)/(p.radius*2.7)**2)))
-    return h*H*(form==='spires'?.17:.09)
+    return h*H*(form==='spires'?.29:.14)*(.86+.44*noise.fbm2(x*.83,z*.67,2))
   }
   const color=y=>(beds.find(b=>b.y1>y)??beds.at(-1)).color
   shell.body(()=>{

@@ -1,6 +1,41 @@
 # GeoloJS guide
 
-[Strange formations](#strange-formations) · [Slate along a line](#slate-along-a-line) · [One plan, three resolutions](#one-plan-three-resolutions) · [Gohrisch weathering](#gohrisch-weathering) · [A matching break](#a-matching-break) · [Closed rock and game rendering](#closed-rock-and-game-rendering) · [Ground and contacts](#ground-and-contacts) · [Streams and moisture](#streams-and-moisture) · [Road interface](#road-interface) · [Three.js and workers](#threejs-and-workers) · [Reproducible checks](#reproducible-checks)
+[Stone surfaces](#stone-surfaces) · [Strange formations](#strange-formations) · [Slate along a line](#slate-along-a-line) · [One plan, three resolutions](#one-plan-three-resolutions) · [Gohrisch weathering](#gohrisch-weathering) · [A matching break](#a-matching-break) · [Closed rock and game rendering](#closed-rock-and-game-rendering) · [Ground and contacts](#ground-and-contacts) · [Streams and moisture](#streams-and-moisture) · [Road interface](#road-interface) · [Three.js and workers](#threejs-and-workers) · [Reproducible checks](#reproducible-checks)
+
+## Stone surfaces
+
+Use the **Surface** menu in Outcrop, Section, Specimens or Field edge to compare finishes on the same host rock. A link such as `?surface=gneiss&view=stones` selects a suggested host. Add `&rock=limestone` to choose another. The host still determines fracture, bedding, collision, placement and the underlying vertex colors.
+
+```js
+import { compile, surfaceData, surfaceTypes } from 'geolojs'
+import { mesh } from 'geolojs/three'
+import { surfaceMaps, stoneMaterial } from 'geolojs/webgpu'
+
+const type = 'gneiss'
+const rock = surfaceTypes[type].rock
+const data = surfaceData(type, { size: 512, seed: 421 })
+const surface = surfaceMaps(data)
+const material = stoneMaterial(rock, { surface })
+const site = compile({ rock, pieces: [{ id: 'erratic', kind: 'boulder' }] })
+for (const cell of site.cells) scene.add(mesh(cell, material))
+```
+
+| Key | Surface detail | Tile width in metres |
+| --- | --- | ---: |
+| `gneiss` | Folded light and dark mineral bands | 1.62 |
+| `slate` | Blue-grey cleavage planes and rusty edges | 1.24 |
+| `marble` | Branching grey seams in pale stone | 1.74 |
+| `feldspar` | Pink feldspar, quartz and dark mica | 0.68 |
+| `dune` | Cross-bedded buff sandstone | 1.95 |
+| `travertine` | Pores along pale carbonate beds | 1.16 |
+| `lava` | Dark vesicular basalt with weathered rims | 0.84 |
+| `conglomerate` | Rounded clasts in a sandy matrix | 1.38 |
+| `laterite` | Rust-red nodules and cavities | 1.02 |
+| `varnish` | Patchy, dark desert varnish over warm sandstone | 1.82 |
+
+`surfaceData` runs in Node or a worker. Choose an integer side length from 32 to 2048 pixels. The two transferable RGBA8 arrays take 8 bytes per texel, or 2 MiB together at 512² before mipmaps. `albedo` stores linear RGB with opaque alpha. In `normalRoughness`, RG encode tangent normal XY in [0, 1], B stores roughness and A stores height. Decode XY with `2 * rg - 1` and take positive Z. Interpolate between `heightRange[0]` and `heightRange[1]` in metres with normalized alpha. The demo uses normals for relief and keeps every vertex in place.
+
+`surfaceMaps` wraps the buffers in two repeating textures. Share them between materials and dispose of `surface.map`, `surface.normalRoughness` and the materials when finished. When a cell carries `rockPositions`, set `sourceCoordinates: true` to keep the surface on a moving fragment. The optional `weather` map adds exposure, water and growth. The demo tints unresolved gravel with the mean color of the selected finish. Cabinet GLB files carry vertex colors only.
 
 ## Strange formations
 
@@ -23,31 +58,31 @@ const blade = formation({ kind: 'tsingy', form: 'blade', lod: 'near' })
 
 | `kind` / rock | `form` | Process, 0 to 1 | Default triangles near / mid / far |
 | --- | --- | --- | ---: |
-| `basalt` / basalt | `organ` | `cooling` | 27,868 / 13,368 / 5,592 |
-| | `rosette` | | 22,666 / 7,492 / 4,528 |
-| | `causeway` | | 25,972 / 7,818 / 5,212 |
+| `basalt` / basalt | `organ` | `cooling` | 27,852 / 13,368 / 6,812 |
+| | `rosette` | | 25,118 / 7,484 / 3,816 |
+| | `causeway` | | 28,684 / 7,818 / 4,340 |
 | `concretion` / concretion | `whole` | `shrinkage` | 4,620 / 2,200 / 660 |
 | | `split` | | 5,370 / 2,258 / 794 |
 | | `trovant` | `growth` | 5,120 / 1,280 / 320 |
-| `hoodoo` / badland | `spires` | `erosion` | 27,688 / 10,992 / 2,704 |
+| `hoodoo` / badland | `spires` | `erosion` | 26,572 / 10,248 / 2,456 |
 | | `goblins` | | 17,248 / 6,552 / 1,700 |
-| | `chimneys` | | 8,020 / 3,408 / 972 |
+| | `chimneys` | | 7,984 / 3,384 / 964 |
 | | `mushroom` | | 4,200 / 1,584 / 320 |
 | `tsingy` / karst | `corridor` | `rain` | 16,848 / 5,616 / 1,152 |
 | | `maze` | | 14,400 / 4,800 / 992 |
 | | `blade` | | 648 / 216 / 192 |
-| `tufa` / tufa | `lump` | `porosity` | 20,480 / 5,120 / 1,280 |
-| | `pillar` | | 20,480 / 5,120 / 1,280 |
-| | `ledge` | | 20,480 / 5,120 / 1,280 |
+| `tufa` / tufa | `lump` | `porosity` | 5,120 / 1,280 / 320 |
+| | `pillar` | | 5,120 / 1,280 / 320 |
+| | `ledge` | | 5,120 / 1,280 / 320 |
 
-The counts are for seed 42. Fast cooling makes more and slimmer columns and can double the basalt counts.
+The counts are for seed 42. Fast cooling makes more and slimmer columns and can double the basalt counts. Rebuild cached formations and granite outcrops when upgrading from the initial 0.5 release. Basalt columns now retain the same break positions and count across tiers, including the upper tier of the organ pipes.
 
 - A formation is a set of closed bodies in one buffer. `parts` gives the index and vertex range of each column, tower or blade. Parts overlap where rock meets rock. There is no lattice behind these shapes, so edges stay crisp at low counts.
 - `compile` returns `colliders`, one convex prism per part with an XZ `footprint`, `bottom` and `top`. The prisms leave the tsingy passage free for a body of 0.3 m radius. They enclose undercuts, so use the mesh where a player should stand below a mushroom cap.
 - `formations` lists the kinds, forms, default sizes and process values. `processOf(kind, form)` names the control. `columnWidth(cooling)` gives the mean column width in metres.
 - Formations stand in the ground by `root` metres, 0.7 by default. Concretions and tufa lie loose and settle like other stones. Set `loose` to choose.
-- Formation size dimensions are positive and at most 32 m; the documented forms are smaller than 9 m.
-- Tufa is made for cascades and grottoes. `ledge` is a plate with drip stones below: give it `restOn` to lay it across other pieces. For upright pillars set `loose: false` and an `embed`. The pores darken the vertex colours, and the finest ones are drawn only at `near`.
+- Each formation dimension must be positive and at most 32 m. The standard sizes fit within 9 m.
+- For a tufa cascade, use `restOn` to place a `ledge` across supporting pieces. Use `loose: false` and an `embed` for upright pillars. Pockets darken the vertex colors. The material uses the `weather` map to resolve fine pores.
 - `kind: 'drum'` on a piece makes a broken column segment. Set `pigment: [r, g, b]` on a piece to tint talus like its parent formation.
 
 ## Slate along a line

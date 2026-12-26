@@ -48,25 +48,25 @@ function createOutcropField(rock,seed,cut,noise,formation) {
   if(rock!=='granite')return makeBanks(rock,seed,noise,cut,formation)
   const form=stream(seed,'granite','corestones'),fracture=stream(seed,'granite','joints')
   const stacks=[
-    [-4.84,1.43,[-.62,.92,1.74]],
-    [-2.49,1.33,[-.62,1.07,2.52,3.54]],
-    [-.09,1.34,[-.62,1.39,2.28]],
-    [2.28,1.49,[-.62,.74,2.33,3.95]],
-    [4.78,1.38,[-.62,1.04,2.02]]
+    [-5.03,1.21,[-.62,.76,1.43]],
+    [-2.69,1.52,[-.62,1.04,2.54,3.31]],
+    [-.12,1.41,[-.62,1.82,2.69]],
+    [2.24,1.57,[-.62,.91,2.85,3.95]],
+    [4.98,1.17,[-.62,1.61,2.29]]
   ]
   const blocks=[]
   for(const [x,span,beds] of stacks) {
     const edges=beds.map((y,j)=>j?y+(fracture()-.5)*.49:y)
-    const lean=(fracture()-.5)*.27,bank=(form()-.5)*.52
+    const lean=(fracture()-.5)*.21,bank=(form()-.5)*.66
     for(let i=1;i<edges.length;i++){
-      const lo=edges[i-1],hi=edges[i],angle=(fracture()-.5)*.74
+      const lo=edges[i-1],hi=edges[i],angle=(fracture()-.5)*.52
       const crown=i===edges.length-1
       blocks.push({
-        x:x+lean*lo+(form()-.5)*.54,z:-.46+bank+(form()-.5)*.46,
+        x:x+lean*lo+(form()-.5)*.48,z:-.46+bank+(form()-.5)*.59-(crown?.17:0),
         c:Math.cos(angle),s:Math.sin(angle),y:(lo+hi)*.5,
-        rx:span+form()*.29-(crown?.27:0),rz:1.75+form()*.3-(crown?.24:0),
-        ry:(hi-lo)*.5+.073,pitch:.016+(fracture()-.5)*.22,roll:(fracture()-.5)*.20,
-        radius:.74+form()*.83
+        rx:span+form()*.24-(crown?.27:.07),rz:1.68+form()*.3-(crown?.29:0),
+        ry:(hi-lo)*.5+.091,pitch:-.137+(fracture()-.5)*.166,roll:(fracture()-.5)*.18,
+        radius:.49+form()*.6
       })
     }
   }
@@ -75,10 +75,14 @@ function createOutcropField(rock,seed,cut,noise,formation) {
       const relief=noise.fbm2(x*.74,z*.81,3),near=[]
       for(const b of blocks) {
         const u=(x-b.x)*b.c+(z-b.z)*b.s,v=(z-b.z)*b.c-(x-b.x)*b.s
-        const flank=smax(Math.abs(u)-b.rx,Math.abs(v)-b.rz,b.radius)
+        // A diagonal cross joint truncates one shoulder. The inner part
+        // of a block stays massive while its exposed corners round off.
+        const side=Math.abs(u)-b.rx,front=Math.abs(v)-b.rz
+        const plane=.82*u*Math.sign(b.s||1)+.57*v-b.rx*.94-b.rz*.16
+        const flank=smax(smax(side,front,b.radius),plane,.19)
         if(flank>.73)continue
-        near.push({flank:flank+relief*.16,center:b.y+b.pitch*u+b.roll*v+relief*.069,
-          half:b.ry,radius:b.radius*(.73+.11*relief)})
+        near.push({flank:flank+relief*.19,center:b.y+b.pitch*u+b.roll*v+relief*.078,
+          half:b.ry,radius:Math.min(b.ry*1.07,b.radius*(.83+.14*relief))})
       }
       return {footprint:polygonSdf(OUTLINE,x,z)+.24*relief,near}
     },
@@ -94,7 +98,7 @@ function createOutcropField(rock,seed,cut,noise,formation) {
         const fine=noise.fbm3(x*3.18,y*3.46,z*3.14,2)
         // Crowns and joint margins lose more material than the base.
         const exposed=smoothstep(-.4,.74,y)
-        d+=(.195*broad+.067*fine+.035)*(1-smoothstep(.35,.62,Math.abs(d)))*exposed
+        d+=(.194*broad+.071*fine+.028)*(1-smoothstep(.35,.62,Math.abs(d)))*exposed
       }
       return cut?Math.max(d,-z):d
     }

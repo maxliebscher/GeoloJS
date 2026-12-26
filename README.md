@@ -30,7 +30,7 @@ GeoloJS builds rock formations, loose stones and gravel from a seed and a handfu
 
 ## Cabinet of curiosities
 
-Twelve rock forms after real places. Every picture opens a live scene. Drag the slider to age the stone and press **Seed** for another one.
+Every picture opens a live scene. Pick a study in the top bar, then choose a formation and drag its slider. **Seed** generates a new example. The **ⓘ** button explains what shaped the rock. On small screens it also shows triangle counts and build time.
 
 ### Born in fire
 
@@ -92,6 +92,12 @@ The [corridor](https://maxliebscher.github.io/GeoloJS/?kind=tsingy&variant=corri
 
 Follow one [red sandstone](https://maxliebscher.github.io/GeoloJS/?environment=woodland) from the bedrock to slabs, river cobbles and the gravel on a path. [Elbe sandstone](https://maxliebscher.github.io/GeoloJS/?rock=gohrisch&environment=woodland), [limestone](https://maxliebscher.github.io/GeoloJS/?rock=limestone&environment=woodland) and [granite](https://maxliebscher.github.io/GeoloJS/?rock=granite&environment=woodland) break and weather in their own ways.
 
+### Stone surfaces
+
+Compare [banded gneiss](https://maxliebscher.github.io/GeoloJS/?surface=gneiss), [travertine](https://maxliebscher.github.io/GeoloJS/?surface=travertine&view=stones) or [desert varnish](https://maxliebscher.github.io/GeoloJS/?surface=varnish&view=cut) in **Outcrop**, **Section**, **Specimens** and **Field edge**. The **Surface** menu changes the finish while keeping the camera and geometry in place. Choose **Original rock** to return to the host material.
+
+All ten [procedural finishes](docs/guide.md#stone-surfaces) supply tileable color, normals, roughness and height without scans or a renderer.
+
 ## Quick start
 
 GeoloJS is not on npm yet. Install it from GitHub next to Three.js.
@@ -122,7 +128,7 @@ This uses vertex colors and works with any Three.js renderer. For weathering, mo
 | You need | GeoloJS gives you |
 | --- | --- |
 | Few draw calls | One indexed buffer per rock type and cell |
-| Distance levels | `near`, `mid` and `far` with matching outlines. The spires go from 27,688 to 10,992 to 2,704 triangles. |
+| Distance levels | `near`, `mid` and `far` share a plan. The spires go from 26,572 to 10,248 to 2,456 triangles. |
 | Collision | One convex prism per column, tower or blade. The prisms keep the tsingy corridor open for a body of 0.3 m radius. |
 | Your own terrain | [Pass your triangles](docs/guide.md#ground-and-contacts), and stones rest on the faces you draw |
 | Rivers | [Wet rock and moss](docs/guide.md#streams-and-moisture) that follow a sloping water surface |
@@ -135,7 +141,7 @@ The [guide](docs/guide.md) covers every option, from process values and fracture
 
 Use Node.js 24 and run `npm ci` followed by `npm run dev`. Open [the local demo](http://127.0.0.1:8796/). Drag to orbit, scroll to zoom, use the crosshair to recenter and the play button for a short traverse. The example pauses when idle and caps motion at 60 fps. Use `?gl` to force WebGL 2, `?raw` for rock vertex colors or `?synthetic` to omit both optional scans. Start on a [shelf](https://maxliebscher.github.io/GeoloJS/?form=shelf), [cut pillar](https://maxliebscher.github.io/GeoloJS/?form=pillar&view=cut), [specimen group](https://maxliebscher.github.io/GeoloJS/?view=stones) or [measured field edge](https://maxliebscher.github.io/GeoloJS/?view=field). The parameters `rock`, `seed`, `lod` and `slope` also accept the values used by the example.
 
-To install your own build, run `npm pack` here, then `npm install /path/to/geolojs-0.5.0.tgz` in the consuming project. Install `three@0.185.0` for the adapters. The core imports no renderer and has no clock, camera, editor, network requests or animation loop.
+To install your own build, run `npm pack` here, then install the resulting tarball in the consuming project with `npm install /path/to/geolojs-0.6.0.tgz`. Install `three@0.185.0` for the adapters. The core imports no renderer and has no clock, camera, editor, network requests or animation loop.
 
 The trailer renders from the same demo with `npm run film`. It needs ffmpeg.
 

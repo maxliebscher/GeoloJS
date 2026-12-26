@@ -8,7 +8,7 @@ import {studySky} from './stage.js'
 export const cases={
   basalt:{name:'Basalt',process:'Cooling',ends:['Slow','Fast'],forms:{
     organ:{label:'Organ pipes',title:'Organ pipes',place:'after Svartifoss, Iceland',note:'Stout columns below, a chilled tangle above. Faster cooling makes them slimmer.',eye:[-6.1,2.1,12.6],aim:[-.2,2.5,0]},
-    rosette:{label:'Rosette',title:'Basalt rosette',place:'after Hljóðaklettar, Iceland',note:'Columns grow towards the last warm centre. Here they meet like petals.',eye:[-3.5,2.4,14.2],aim:[0,3.05,0]},
+    rosette:{label:'Rosette',title:'Basalt rosette',place:'after Hljóðaklettar, Iceland',note:'A curved cooling front left a fan of columns. Broken ends reveal the flow beneath.',eye:[4.1,2.55,13.2],aim:[-.48,2.39,0]},
     causeway:{label:'Causeway',title:'The causeway',place:'after Giant’s Causeway, Northern Ireland',note:'Cross joints break the columns into steps with shallow ball-and-socket faces.',eye:[-5.9,3.5,9.9],aim:[-.2,.62,-.2],water:.12}
   }},
   concretion:{name:'Concretions',process:'Shrinkage',ends:['Tight','Gaping'],forms:{
@@ -61,10 +61,15 @@ export function cabinetPlan({kind,variant:form,lod,seed,process}) {
     const spots=form==='pillar'?[['a',-.55,0,1],['b',.42,.12,.82],['c',-1.5,-.25,.7],['d',1.35,-.3,.92],['e',2.1,.3,.5]]:
       form==='lump'?[['a',-.35,0,1.05],['b',1.15,-.35,.8],['c',-1.7,-.4,.85],['d',.6,1,.4],['e',-1.1,1.05,.5],['f',2.2,.4,.5]]:[]
     for(const [id,x,z,s] of spots)list.push({...base,id,x,z,yaw:(r()-.5)*2.6,size:[w*s,h*s,d*s],embed:h*s*.1,loose:form!=='pillar',detailCap:s<.6?'mid':undefined})
-    if(form==='ledge')for(const [k,[x,z]] of [[-.95,-.1],[.95,.05]].entries()) {
-      // Each plate rests on a block.
-      list.push({...base,form:'lump',id:'foot-'+k,x,z,yaw:k*2,size:[1.55,.62,1.05],embed:.08})
-      list.push({...base,id:'plate-'+k,x,z:z+.18,yaw:.2-k*.35,size:[w,h,d],restOn:['foot-'+k]})
+    if(form==='ledge') {
+      // Spring lips thicken back into their own foot. Each wider shelf
+      // reaches the ground behind the one below it.
+      for(const [id,x,z,yaw,width,rise,depth] of [
+        ['spring',.39,-.68,-.08,1.57,3.21,1.31],
+        ['spill',-.77,.18,.28,1.11,1.96,1.08],
+        ['apron',.49,.89,-.21,1.34,1.08,.81],
+        ['spur',1.64,.08,-.62,.65,1.51,.94]
+      ])list.push({...base,id,x,z,yaw,size:[w*width,h*rise,d*depth],embed:.085,loose:true})
     }
   }else if(form==='blade') {
     for(const [k,[x,z,h]] of [[-.2,0,3.4],[1.35,-.5,2.7],[-1.75,-.3,2.4],[2.75,.2,1.7],[-3.05,.5,1.35],[.65,1.2,1.05]].entries())

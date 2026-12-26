@@ -2,6 +2,11 @@ import { compile, Corridor, outcrop, visibleIndices, elbeBed, sandstonePores, fo
 import { mesh,gravelTexture,gravelCoverage,gravelMaps } from 'geolojs/three'
 import { stoneMaterial, weatherTexture, laminaTexture, sandstonePoreTexture } from 'geolojs/webgpu'
 import { GeologyWorker } from 'geolojs/client'
+import { surfaceTypes,surfaceData } from 'geolojs'
+import { surfaceMaps } from 'geolojs/webgpu'
+const surface=surfaceMaps(surfaceData('gneiss',{size:128,seed:42}))
+stoneMaterial(surfaceTypes.gneiss.rock,{surface})
+surface.map.dispose();surface.normalRoughness.dispose()
 const plan:Input={revision:1,sections:[{id:'bank',line:[[0,0],[4,2]],width:1,kind:'chip'}]}
 const result=compile(plan)
 gravelMaps(result.fines,{resolution:128})

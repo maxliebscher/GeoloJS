@@ -14,6 +14,7 @@ import {planSections,lining,excluded} from './plan.js'
 export {piece,outcrop}
 export * from './geology.js'
 export {gravelData} from './gravel.js'
+export {surfaceData,surfaceTypes} from './surfaces.js'
 export {slateFace} from './slate.js'
 export {laminaData} from './laminae.js'
 export {sandstonePores} from './sandstone-pores.js'

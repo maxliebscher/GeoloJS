@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { Worker } from 'node:worker_threads';
 import { planLandscaping } from '../src/landscaping-planner.js';
-import { compile } from '../src/index.js';
+import { compile, surfaceData } from '../src/index.js';
 
 const prefix='/GeoloJS/';
 const root=new URL('../dist/',import.meta.url);
@@ -97,7 +97,20 @@ try {
   assert.ok(built.cells[0].visibility instanceof Float32Array);
   assert.ok(built.cells[0].exposure instanceof Uint8Array);
   assert.ok(built.cells[0].joints instanceof Float32Array);
-  console.log(`PASS production worker, JS MIME, material manifest and relative URLs at ${prefix}`);
+  await worker.terminate();
+  const surfaceFile=entry.match(/bake-surface-[\w-]+\.js/)[0];
+  worker=new Worker(new URL('./helpers/web-worker.mjs',import.meta.url),{
+    workerData:{entry:new URL('assets/'+surfaceFile,root).href}
+  });
+  const request={type:'conglomerate',size:128,seed:73};
+  const tile=await new Promise((resolve,reject)=>{
+    const timer=setTimeout(()=>reject(new Error('Surface worker timed out')),15000);
+    worker.once('message',data=>{clearTimeout(timer);data.error?reject(new Error(data.error)):resolve(data.result)});
+    worker.once('error',e=>{clearTimeout(timer);reject(e)});
+    worker.postMessage(request);
+  });
+  assert.deepEqual(tile,surfaceData(request.type,request));
+  console.log(`PASS production workers, JS MIME, material manifest and relative URLs at ${prefix}`);
 } finally {
   await worker?.terminate();
   await new Promise(resolve=>server.close(resolve));

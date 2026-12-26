@@ -31,15 +31,19 @@ function blade(shell,cell,{top,level,noise,r,rain,root,notch}) {
   for(const [x,z] of points){L=Math.max(L,Math.abs(x*ux+z*uz));S=Math.max(S,Math.abs(-x*uz+z*ux))}
   const summits=1+Math.floor(r()*2.4),shift=r()*6.28,lean=[(r()-.5)*.14*top,(r()-.5)*.14*top]
   const tone=.9+.2*r()
-  const thin=Math.min(.9,Math.max(crest*.5/S,.11))
+  // Some blocks lose their crown along a cross joint before the flutes
+  // converge. Keep the break height and orientation across all tiers.
+  const broken=ramp(-.2,.36,noise.fbm2(cx*1.17+shift,cz*.82,2))
+  const thin=Math.min(.94,Math.max(crest*.5/S,.19+.42*broken))
   // Summit line along the blade. Rounded saddles separate neighbouring peaks.
-  const skyline=u=>1-.3*(u*u)-.3*rain*(1-Math.abs(Math.cos(u*summits*1.45+shift)))-.05*noise.fbm2(u*2+shift,3,2)
+  const skyline=u=>clamp(1-(.24-.16*broken)*u*u-.21*rain*(1-Math.abs(Math.cos(u*summits*1.45+shift)))
+    -.09*noise.fbm2(u*2+shift,3,2)-.24*broken*ramp(-.5,.4,u),.48,1)
   const levels=level===0?[-root,.02,.13,.3,.48,.66,.82,.93,1]:level===1?[-root,.05,.32,.66,.9,1]:[-root,.35,.78,1]
   shell.body(()=>{
     const rings=levels.map((s,j)=>points.map(([x,z],k)=>{
       const along=x*ux+z*uz,across=-x*uz+z*ux,h=j?s:0
       // The faces steepen towards the crest and keep a finite top width.
-      const w=lerp(1,thin,h**lerp(2.7,1.55,rain)),l=lerp(1,.6,h**2.2)
+      const w=lerp(1,thin,h**lerp(3.2,2,rain)),l=lerp(1,.6+.22*broken,h**2.2)
       // Solution flutes: concave channels with narrow ribs between them.
       const f=(k%(m/flutes))/(m/flutes)
       const channel=level===2?0:Math.sqrt(Math.max(0,1-(2*f-1)**2))
@@ -49,7 +53,7 @@ function blade(shell,cell,{top,level,noise,r,rain,root,notch}) {
       const undercut=1-notch*Math.exp(-(((h*top-.62)/.28)**2))
       const u=along*l*rough*undercut*(1-depth*.55),v=across*w*rough*undercut*(1-depth)
       const side=Math.max(Math.abs(v),h>.9?crest*.5*Math.min(1,Math.abs(across)/(S*.4)):0)*Math.sign(across||1)
-      const y=j?h*top*lerp(1,skyline(u/L*1.6),ramp(.25,1,h)):-root
+      const y=j?h*top*lerp(1,skyline(along/L),h):-root
       const q=[cx+u*ux-side*uz+lean[0]*h*h,y,cz+u*uz+side*ux+lean[1]*h*h]
       const film=noise.fbm3(q[0]*1.2,q[1]*.5,q[2]*1.2,3)
       // Blue-grey biofilm on open ribs, cream stone in sheltered channels.
