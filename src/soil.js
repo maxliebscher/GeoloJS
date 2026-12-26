@@ -180,11 +180,14 @@ export function soilProfile({id='soil',seed=42,lod='near',path,closed=false,top=
           light*=1-.43*fade((y-levels[1]+.045)/.09)
         }
         if(type==='clay'||type==='bedrock'||type==='weatheredRock') {
-          const scale=type==='clay'?6:2.7
-          const {f1,f2,id}=worley2(s*scale+.1*mass+.036*grain,y*scale*(type==='clay'?.72:1.75)+.09*mass)
-          const crack=fade((f2-f1)/.095)
-          out+=(id-.5)*.021-.024*crack
-          light*=1-.75*crack
+          const clay=type==='clay',scale=clay?5:2.7
+          const warp=fbm3(x*6,y*6,z*6,4)
+          const {f1,f2,id}=worley2(s*scale+.39*warp+.081*grain,y*scale*(clay?.68:1.75)+.43*mass+.12*grain)
+          const edge=clamp(Math.min(t,1-t)*h/.065,0,1)
+          const strength=edge*clamp(.65+1.6*mass+.41*warp,0,1)
+          const crack=fade((f2-f1)/.082)*strength
+          out+=(id-.5)*.014*strength-.017*crack
+          light*=1-.93*crack
         }
         if(toolMarks) {
           const cut=fade((Math.abs(((s+length+y*.08+.014*mass)/.102)%1)-.5)*9)
