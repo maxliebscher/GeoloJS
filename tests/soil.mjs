@@ -48,6 +48,7 @@ test('a pit closes the final strip and faces inward for either path winding',()=
   const wall=make({...options,path})
   assert.deepEqual(wall,make({...options,path:[path[0],...path.slice(1).reverse()]}))
   assert.equal(wall.length,8)
+  assert.deepEqual(wall,make({...options,path:[...path,path[0]]}))
   const {indices,positions,normals}=wall
   const size=6*Math.ceil(flat.thickness/.025)
   const start=indices.length-size*wall.stations.length
@@ -70,5 +71,5 @@ test('lenses, graded contacts, tool strokes and slumps alter the cut',()=>{
 test('malformed paths, layers, lenses and oversized cuts fail early',()=>{
   for(const o of [{path:[[0,0],[0,0]]},{closed:true,path:[[0,0],[1,0]]},{layers:[]},
     {layers:[{...flat,type:'missing'}]},{layers:[{...flat,thickness:0}]},{layers:[{...flat,lenses:[{}]}]},
-    {seed:NaN},{top:()=>Infinity},{path:[[0,0],[1e6,0]]}])assert.throws(()=>make(o),RangeError)
+    {seed:NaN},{top:()=>Infinity},{top:1e28},{path:[[0,0],[1e6,0]]}])assert.throws(()=>make(o),RangeError)
 })

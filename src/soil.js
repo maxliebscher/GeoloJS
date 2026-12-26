@@ -40,12 +40,16 @@ function stations(path,closed,step,rows) {
     !path.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)))throw RangeError('Expected XZ path')
   const points=path.slice()
   if(closed) {
+    if(points[0][0]===points.at(-1)[0]&&points[0][1]===points.at(-1)[1])points.pop()
     const area=points.reduce((a,[x,z],i)=>{
       const [u,v]=points[(i+1)%points.length]
       return a+x*v-z*u
     },0)
     if(!area)throw RangeError('Empty pit')
-    if(area<0)points.splice(1,points.length-1,...points.slice(1).reverse())
+    if(area<0) {
+      points.reverse()
+      points.unshift(points.pop())
+    }
     points.push(points[0])
   }
   const columns=[]
@@ -67,12 +71,18 @@ function stations(path,closed,step,rows) {
     c.nx=(a.z-b.z)/d
     c.nz=(b.x-a.x)/d
   })
+  // Reduce the runout where inward normals converge at tight turns.
+  columns.forEach((c,i)=>{
+    const a=at(i-reach),b=at(i+reach)
+    c.runout=.38*clamp(1-Math.hypot(a.nx-b.nx,a.nz-b.nz)*.66,.15,1)
+  })
   return {columns,length}
 }
 
 function buffers() {
   const p=[],colors=[],indices=[],seams=[]
   function vertex(x,y,z,color,light=1) {
+    if(!(Math.max(Math.abs(x),Math.abs(y),Math.abs(z))<1e8))throw RangeError('Use local coordinates for soil profiles')
     colors.push(color[0]*light,color[1]*light,color[2]*light)
     return p.push(x,y,z)/3-1
   }
@@ -125,6 +135,7 @@ function buffers() {
     const positions=new Float32Array(p)
     for(let i=0;i<p.length;i+=3) {
       const d=Math.hypot(normals[i],normals[i+1],normals[i+2])
+      if(!positive(d))throw RangeError('Degenerate soil geometry')
       for(let j=0;j<3;j++) {
         normals[i+j]/=d
         min[j]=Math.min(min[j],positions[i+j])
@@ -244,8 +255,8 @@ export function soilProfile({id='soil',seed=42,lod='near',path,closed=false,top=
           out-=hole*o.r*.83
           light*=1-.86*hole
         }
-        const fan=c.fan*clamp(1-up/.22,0,1)
-        out+=.38*fan-.125*c.scar*fade((up-.47)/.41)
+        const fan=c.fan*clamp(1-up/Math.min(.22,(c.y-c.foot)*.4),0,1)
+        out+=Math.min(c.runout,(c.y-c.foot)*.7)*fan-.125*c.scar*fade((up-.47)/.41)
         light*=1-.22*c.scar*fade((up-.6)/.28)
         const point=j===0&&k?c.bottom:[x+nx*out,y,z+nz*out]
         const index=mesh.vertex(...point,color,light)
