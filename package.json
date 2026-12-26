@@ -54,7 +54,7 @@
     "THIRD_PARTY.md"
   ],
   "peerDependencies": {
-    "three": ">=0.185.0 <0.188.0"
+    "three": ">=0.185.0 <0.189.0"
   },
   "peerDependenciesMeta": {
     "three": {
