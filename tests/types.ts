@@ -1,5 +1,5 @@
-import { compile, Corridor, outcrop, visibleIndices, elbeBed, sandstonePores, formation, formations, processOf, waterDistance, heightAt, slateFace, type Input, type Patch } from 'geolojs'
-import { mesh,gravelTexture,gravelCoverage,gravelMaps } from 'geolojs/three'
+import { soilProfile, compile, Corridor, outcrop, visibleIndices, elbeBed, sandstonePores, formation, formations, processOf, waterDistance, heightAt, slateFace, type Input, type Patch } from 'geolojs'
+import { soilMaterial, mesh,gravelTexture,gravelCoverage,gravelMaps } from 'geolojs/three'
 import { stoneMaterial, weatherTexture, laminaTexture, sandstonePoreTexture } from 'geolojs/webgpu'
 import { GeologyWorker } from 'geolojs/client'
 import { surfaceTypes,surfaceData } from 'geolojs'
@@ -45,3 +45,6 @@ stoneMaterial('basalt',{waterDistance:damp.length>0,waterStage:.1})
 const slate=slateFace({path:[[0,0],[4,1]],top:s=>2+.2*s,out:.9,lod:'mid'})
 slate.ledges.map(l=>l.position[1])
 mesh(slate)
+const cut=soilProfile({path:[[0,0],[1,1]],layers:[{type:'ash',thickness:.04,boundary:'sharp'}]})
+mesh(cut,soilMaterial())
+const horizonPoint:[number,number,number]=cut.boundaries[0].bottom[0]
