@@ -4,7 +4,9 @@
 
 ## Stone surfaces
 
-Use the **Surface** menu in Outcrop, Section, Specimens or Field edge to compare finishes on the same host rock. A link such as `?surface=gneiss&view=stones` selects a suggested host. Add `&rock=limestone` to choose another. The host still determines fracture, bedding, collision, placement and the underlying vertex colors.
+The demo keeps each choice in the address bar. **Help → Copy scene link** captures the scene, variation, surface, detail, slider positions and other selections. Browser Back and Forward revisit earlier choices. The camera starts at its default angle when you reopen a link. **High**, **Mid** and **Low detail** select the `near`, `mid` and `far` meshes at the same camera distance. **Light mesh** uses the `game` profile, while **Full mesh** uses `full`.
+
+Choose **Shape** in **Cliff & creek**, **Cross-section**, **Individual stones** or **Field edge** to load a rock with its natural appearance. Use **Surface** to compare finishes on the same shape. Picking a rock again restores its own surface. A link such as `?surface=gneiss&view=stones` selects a suggested host. Add `&rock=limestone` to choose another. The host still determines fracture, bedding, collision, placement and the underlying vertex colors.
 
 ```js
 import { compile, surfaceData, surfaceTypes } from 'geolojs'
@@ -35,7 +37,7 @@ for (const cell of site.cells) scene.add(mesh(cell, material))
 
 `surfaceData` runs in Node or a worker. Choose an integer side length from 32 to 2048 pixels. The two transferable RGBA8 arrays take 8 bytes per texel, or 2 MiB together at 512² before mipmaps. `albedo` stores linear RGB with opaque alpha. In `normalRoughness`, RG encode tangent normal XY in [0, 1], B stores roughness and A stores height. Decode XY with `2 * rg - 1` and take positive Z. Interpolate between `heightRange[0]` and `heightRange[1]` in metres with normalized alpha. The demo uses normals for relief and keeps every vertex in place.
 
-`surfaceMaps` wraps the buffers in two repeating textures. Share them between materials and dispose of `surface.map`, `surface.normalRoughness` and the materials when finished. When a cell carries `rockPositions`, set `sourceCoordinates: true` to keep the surface on a moving fragment. The optional `weather` map adds exposure, water and growth. The demo tints unresolved gravel with the mean color of the selected finish. Cabinet GLB files carry vertex colors only.
+`surfaceMaps` wraps the buffers in two repeating textures. Share them between materials and dispose of `surface.map`, `surface.normalRoughness` and the materials when finished. When a cell carries `rockPositions`, set `sourceCoordinates: true` to keep the surface on a moving fragment. The optional `weather` map adds exposure, water and growth. The demo tints unresolved gravel with the mean color of the selected finish. **Download 3D** in **Rock formations** exports a GLB with vertex colors only.
 
 ## Strange formations
 
@@ -176,7 +178,7 @@ const placed = compile({ cliff, lod: 'mid', occlusion: { groundY: 0 } })
 
 ## Closed rock and game rendering
 
-The rock is a hollow triangle shell enclosing a volume. It has no internal grid after extraction. **Section** shows the newly exposed face at z = 0. Use ⇄ to inspect the opposite side. The cut closes the section for volume queries and contact tests. A freestanding rock can be viewed from behind.
+The rock is a hollow triangle shell enclosing a volume. It has no internal grid after extraction. **Cross-section** shows the newly exposed face at z = 0. Use **Flip** to inspect the opposite side. Select **Try sandstone slab** when working with another rock to jump straight to the detachable slab. The cut closes the section for volume queries and contact tests. A freestanding rock can be viewed from behind.
 
 An opaque bank can hide much of the shell. Keep the original buffers for collision, contact queries and growth, then derive a shorter index list for drawing.
 

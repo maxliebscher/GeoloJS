@@ -11,48 +11,29 @@ import {prepareAggregate} from './ground.js'
 import {cases,cabinetPlan,cabinetStage} from './cabinet.js'
 import {formations,surfaceTypes,lithologies} from '../src/index.js'
 import {surfaceMaps} from '../src/webgpu.js'
+import {readStudy,studyURL} from './study-url.js'
 
 const $=q=>document.querySelector(q),params=new URLSearchParams(location.search)
-const state={view:'cabinet',kind:'basalt',variant:'organ',process:.45,form:'wall',rock:'sandstone',lod:'near',slope:'real',seed:42,environment:'graybox',profile:'game'}
+const state=readStudy(params)
 const views={
-  cabinet:['CABINET OF CURIOSITIES','',[0,2,12],[0,2,0]],
-  outcrop:['01 / STRATIGRAPHY','Bedded cliff, fresh falls and river gravel',[-5.51,1.84,11.06],[-.59,1.54,1.36]],
-  cut:['02 / CROSS SECTION','Vertical section through the rock at z = 0 m',[-7.46,3.54,-11.93],[0,1.45,.1]],
-  stones:['03 / SPECIMENS','Standing stone, capstone, slab and river cobble',[2.33,2.96,7.99],[-.36,.93,.22]],
-  field:['04 / FIELD EDGE','Six runs with a clear farm entrance',[-16,22,33],[-2.25,1,-6]]
+  cabinet:['Rock formations','',[0,2,12],[0,2,0]],
+  outcrop:['Cliff & creek','Bedded cliff, fresh falls and river gravel',[-5.51,1.84,11.06],[-.59,1.54,1.36]],
+  cut:['Cross-section','A vertical cut exposes the inside of the rock.',[-7.46,3.54,-11.93],[0,1.45,.1]],
+  stones:['Individual stones','Standing stone, capstone, slab and river cobble',[2.33,2.96,7.99],[-.36,.93,.22]],
+  field:['Field edge','Six runs with a clear farm entrance',[-16,22,33],[-2.25,1,-6]]
 }
 const names={sandstone:'Red sandstone',gohrisch:'Gohrisch sandstone',limestone:'Limestone',granite:'Granite'}
-state.surface=Object.hasOwn(surfaceTypes,params.get('surface'))?params.get('surface'):''
 for(const [id,{label}] of Object.entries(surfaceTypes))$('#surface').add(new Option(label,id))
-if(state.surface) {
-  state.rock=surfaceTypes[state.surface].rock
-  state.view='outcrop'
-}
-// Links from earlier versions name a rock or form without a view.
-if(!params.has('view')&&['rock','form','slope','legacy','environment'].some(k=>params.has(k)))state.view='outcrop'
-for(const [key,allowed] of Object.entries({view:Object.keys(views),rock:Object.keys(names),form:['wall','pillar','shelf','alcove'],environment:['graybox','woodland'],
-  profile:['game','full'],lod:['near','mid','far'],slope:['real','steep','level','reverse']})) {
-  const value=params.get(key)
-  if(allowed.includes(value))state[key]=value
-}
-if(Object.hasOwn(cases,params.get('kind')))state.kind=params.get('kind')
-state.variant=Object.keys(cases[state.kind].forms)[0]
-if(Object.hasOwn(cases[state.kind].forms,params.get('variant')))state.variant=params.get('variant')
-state.process=formations[state.kind].value
-if(params.has('process')&&+params.get('process')>=0&&+params.get('process')<=1)state.process=+params.get('process')
-if(params.has('seed')&&Number.isSafeInteger(+params.get('seed')))state.seed=+params.get('seed')
-if(state.form==='alcove'&&!params.has('rock'))state.rock='gohrisch'
-if(params.has('legacy')&&state.rock==='gohrisch')state.rock='sandstone'
 if(params.has('legacy'))$('[data-rock=gohrisch]').hidden=true
 const canvas=$('canvas'),stats=$('#stats')
-const compact=matchMedia('(max-width:750px), (max-height:480px)')
+const compact=matchMedia('(max-width:1299px)')
 function placeStats(){
   $(compact.matches?'#title':'header').append(stats)
 }
 compact.addEventListener('change',placeStats)
 placeStats()
 const separation=$('#separation')
-if(params.has('pull'))separation.value=params.get('pull')
+separation.value=state.pull
 const renderer=new T.WebGPURenderer({canvas,antialias:true,forceWebGL:params.has('gl')})
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(36,1,.05,160)
 const controls=new OrbitControls(camera,canvas)
@@ -102,7 +83,11 @@ function refit() {
   sun.shadow.needsUpdate=true
   invalidate()
 }
-separation.addEventListener('input',refit)
+separation.addEventListener('input',()=>{
+  state.pull=separation.valueAsNumber
+  refit()
+})
+separation.addEventListener('change',remember)
 function invalidate() {
   if(!frame&&ready)frame=requestAnimationFrame(draw)
 }
@@ -152,7 +137,8 @@ function draw(time) {
 function setMotion(active){
   const button=$('#move')
   button.setAttribute('aria-pressed',String(active))
-  button.title=active?'Stop camera traverse':'Camera traverse'
+  button.title=active?'Stop camera tour':'Play a short camera tour'
+  button.querySelector('span').textContent=active?'Stop':'Tour'
 }
 function stop(){motion=null;setMotion(false)}
 function turnSection() {
@@ -343,7 +329,8 @@ async function build(home=false) {
   const stage=view==='outcrop'&&environment==='graybox'
   section=null
   $('#export').disabled=true
-  stats.textContent='Building '+lod+'…'
+  stats.textContent='Preparing scene…'
+  canvas.setAttribute('aria-busy','true')
   const cabinet=view==='cabinet'
   document.body.classList.toggle('cabinet',cabinet)
   $('#kinds').hidden=$('#variant').hidden=$('#process').hidden=$('#export').hidden=!cabinet
@@ -351,14 +338,15 @@ async function build(home=false) {
   $('#finish').hidden=cabinet||params.has('legacy')||params.has('raw')
   $('#surface').value=state.surface
   if(cabinet)labels()
-  $('#slope').hidden=view!=='field'
-  $('#environment').hidden=view!=='outcrop'
+  $('#terrain').hidden=view!=='field'
+  $('#backdrop').hidden=view!=='outcrop'
   $('#environment').value=environment
   $('#profile').hidden=!['outcrop','cut'].includes(view)||params.has('legacy')
   $('#profile').value=state.profile
+  $('.mode').hidden=!cabinet&&$('#profile').hidden
   $('#turn').hidden=view!=='cut'
   const elbe=rock==='gohrisch'
-  const forms=elbe?['wall','alcove']:['wall','shelf','pillar']
+  const forms=elbe?['wall','alcove']:rock==='sandstone'?['wall','shelf','pillar']:['wall']
   if(!forms.includes(state.form))state.form='wall'
   for(const opt of $('#form').options) {
     opt.hidden=!forms.includes(opt.value)
@@ -368,8 +356,10 @@ async function build(home=false) {
   $('#form').value=state.form
   for(const key of ['view','rock','kind']) for(const el of document.querySelectorAll('[data-'+key+']'))
     el.setAttribute('aria-pressed',el.dataset[key]===state[key])
-  $('#seed span').textContent='Seed '+state.seed
-  $('#seed').title='Change seed (current '+state.seed+')'
+  $('#number').textContent=state.seed
+  $('#seed').title='Generate a new variation (current seed '+state.seed+')'
+  $('#seed').setAttribute('aria-label','New variation, current seed '+state.seed)
+  separation.value=state.pull
   $('#lod').value=lod;$('#slope').value=state.slope
   const mat=material(cabinet?formations[state.kind].rock:rock)
   const gravel=view==='outcrop'?prepareAggregate(rock):null
@@ -379,6 +369,8 @@ async function build(home=false) {
     const plan=cabinet?cabinetPlan(state):makePlan({...state,lod:tier})
     const slice=view==='cut'&&plan.cliff?.detach&&!params.has('legacy')
     $('#refit').hidden=!slice
+    $('#try-slab').hidden=view!=='cut'||slice||params.has('legacy')
+    updateGuide()
     if(plan.cliff&&params.has('dense'))plan.cliff.targetTriangles=0
     plan.joints=!cabinet&&view!=='field'&&!params.has('legacy')&&!params.has('raw')&&
       (rock!=='sandstone'||view==='stones'||state.form==='wall')
@@ -458,16 +450,17 @@ async function build(home=false) {
     if(home&&tier===tiers[0])reset()
     if(!cabinet)surfaceTitle()
     const captions={shelf:'Thin beds and a projecting ledge',pillar:'An isolated pillar split by steep joints'}
-    if(!cabinet)$('#caption').textContent=slice?'Slide the slab along the exposed cut':view!=='outcrop'?views[view][1]:
+    if(!cabinet)$('#caption').textContent=slice?'The broken faces fit together tooth for tooth.':view!=='outcrop'?views[view][1]:
       elbe?(state.form==='alcove'?'A sheltered alcove with honeycomb weathering':'Dark ledges and pale, undercut beds'):
       rock==='sandstone'?captions[state.form]??views[view][1]:'Jointed rock, fresh falls and river gravel'
     const {drawCalls}=result.metrics,triangles=result.metrics.triangles-hidden
     canvas.dataset.hidden=hidden
     canvas.dataset.closedTriangles=result.metrics.triangles
-    stats.textContent=tier!==lod?'Preview · refining…':triangles.toLocaleString('en-US')+' tris · '+drawCalls+' rock draw'+(drawCalls===1?'':'s')+'\n'+canvas.dataset.backend+' · '+Math.round(elapsed)+' ms'
+    stats.textContent=tier!==lod?'Preview · refining…':triangles.toLocaleString('en-US')+' tris · '+drawCalls+' draw'+(drawCalls===1?'':'s')+'\n'+canvas.dataset.backend+' · '+Math.round(elapsed)+' ms'
     invalidate()
     if(tier===lod) {
       completed=token
+      canvas.setAttribute('aria-busy','false')
       $('#export').disabled=!cabinet
       canvas.dataset.rockTriangles=triangles
     }
@@ -477,7 +470,7 @@ function labels() {
   const entry=cases[state.kind],place=entry.forms[state.variant]
   $('h1').textContent=place.title
   $('#caption').textContent=place.note
-  $('#eyebrow').textContent=place.place
+  $('#eyebrow').textContent=entry.name+' · '+place.place
   const select=$('#variant')
   select.replaceChildren(...Object.entries(entry.forms).map(([value,{label}])=>new Option(label,value)))
   select.value=state.variant
@@ -495,12 +488,11 @@ async function rebuild() {
   catch(e){fail(e)}
   finally{running=false}
 }
-$('#process input').addEventListener('input',e=>{state.process=+e.target.value;rebuild()})
+$('#process input').addEventListener('input',e=>{state.process=e.target.valueAsNumber;rebuild()})
+$('#process input').addEventListener('change',remember)
 function show(kind,variant) {
-  stop()
-  if(kind!==state.kind)state.process=formations[kind].value
-  state.kind=kind;state.variant=variant??Object.keys(cases[kind].forms)[0]
-  build(true).catch(fail)
+  select({kind,variant:variant??Object.keys(cases[kind].forms)[0],
+    process:kind===state.kind?state.process:formations[kind].value})
 }
 for(const b of document.querySelectorAll('[data-kind]'))b.onclick=()=>show(b.dataset.kind)
 $('#variant').onchange=e=>show(state.kind,e.target.value)
@@ -527,12 +519,69 @@ $('#export').onclick=async()=>{
     setTimeout(()=>URL.revokeObjectURL(link.href),4000)
   }catch(e){fail(e)}
 }
-function fail(e){stats.textContent=e.message;console.error(e)}
-function select(key,value) {
-  if(state[key]===value)return
-  stop()
-  state[key]=value
-  build(key==='view'||key==='rock'||key==='seed'||key==='form').catch(fail)
+function fail(e){
+  canvas.setAttribute('aria-busy','false')
+  stats.textContent=e.message
+  console.error(e)
+}
+// Commit one entry per choice, never per frame or pointer movement.
+function remember(){
+  const url=studyURL(location.href,state)
+  if(url.href!==location.href)history.pushState(null,'',url)
+}
+function select(next,fromHistory=false) {
+  const keys=Object.keys(next).filter(key=>next[key]!==state[key])
+  if(!keys.length)return
+  Object.assign(state,next)
+  if(keys.every(key=>key==='pull'||key==='surface')){
+    separation.value=state.pull
+    if(keys.includes('pull'))refit()
+    if(keys.includes('surface')){
+      $('#surface').value=state.surface
+      changeSurface()
+    }
+  }else{
+    stop()
+    // A choice made during a drag supersedes any queued slider rebuild.
+    waiting=false
+    build(keys.some(key=>['view','rock','seed','form','kind','variant'].includes(key))).catch(fail)
+  }
+  if(!fromHistory)remember()
+}
+window.addEventListener('popstate',()=>select(readStudy(new URLSearchParams(location.search)),true))
+
+function updateGuide(){
+  const {view}=state
+  const slab=!$('#refit').hidden
+  const hint={
+    cabinet:'Drag the slider to reshape the rock. New variation generates another example. Download 3D saves a GLB file.',
+    cut:slab?'Drag the Move slab slider to fit the piece back into the wall. Flip shows the other side.':
+      'Choose Try sandstone slab to pull a piece out of the wall. Flip shows the other side.',
+    outcrop:'Pick a rock for its shape and natural color. Surface changes only the finish. Choose a rock again to restore its own surface.',
+    stones:'Compare the same rock as a boulder, a slab and river pebbles. Surface changes the finish on every piece.',
+    field:'Slope changes the ground. Measured uses the original heights. Compare the stones on flat or steeper ground.'
+  }
+  $('#tip').textContent=hint[view]
+  $('#detail-tip').textContent=$('#profile').hidden?
+    'Low detail uses fewer triangles.':'Low detail uses fewer triangles. Try Light mesh for games or Full mesh for close-ups.'
+  $('#finish').classList.toggle('custom',!!state.surface)
+}
+$('#title').addEventListener('beforetoggle',()=>{
+  $('#copy span').textContent='Copy scene link'
+  $('#share-url').hidden=true
+})
+$('#copy').onclick=async()=>{
+  const link=studyURL(location.href,state).href
+  try{
+    await navigator.clipboard.writeText(link)
+    $('#copy span').textContent='Link copied'
+  }catch{
+    const input=$('#share-url')
+    input.hidden=false
+    input.value=link
+    input.select()
+    $('#copy span').textContent='Select and copy below'
+  }
 }
 function surfaceTitle(){
   const finish=$('#finish').hidden?null:surfaceTypes[state.surface]
@@ -540,8 +589,8 @@ function surfaceTitle(){
   $('#eyebrow').textContent=views[state.view][0]+(finish?' · '+names[state.rock].toUpperCase()+' FORM':'')
 }
 // A material change must not re-extract the cliff or reset the camera.
-$('#surface').onchange=async e=>{
-  state.surface=e.target.value
+async function changeSurface(){
+  updateGuide()
   if(!world||completed!==revision)return build().catch(fail)
   const before=revision,type=state.surface
   changingSurface=true
@@ -558,9 +607,14 @@ $('#surface').onchange=async e=>{
     if(before===revision&&type===state.surface){changingSurface=false;fail(error)}
   }
 }
-for(const key of ['rock','view'])for(const b of document.querySelectorAll('[data-'+key+']'))b.onclick=()=>select(key,b.dataset[key])
-for(const key of ['lod','slope','form','environment','profile'])$('#'+key).onchange=e=>select(key,e.target.value)
-$('#seed').onclick=()=>select('seed',state.seed+1)
+for(const b of document.querySelectorAll('[data-view]'))b.onclick=()=>select({view:b.dataset.view})
+for(const b of document.querySelectorAll('[data-rock]'))b.onclick=()=>select({rock:b.dataset.rock,surface:''})
+for(const key of ['lod','slope','form','environment','profile','surface'])$('#'+key).onchange=e=>select({[key]:e.target.value})
+$('#seed').onclick=()=>select({seed:state.seed===Number.MAX_SAFE_INTEGER?0:state.seed+1})
+$('#try-slab').onclick=()=>{
+  select({rock:'sandstone',form:'wall',surface:'',pull:74})
+  separation.focus({preventScroll:true})
+}
 $('#reset').onclick=reset
 $('#move').onclick=()=>{
   if(motion){stop();return}

@@ -1,6 +1,6 @@
 {
   "name": "geolojs",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "description": "Procedural outcrops, basalt columns, hoodoos, tsingy, concretions and fractured stone for Three.js and headless geometry pipelines.",
   "license": "MIT",
   "repository": {
@@ -13,7 +13,7 @@
     "dev": "vite --host 127.0.0.1 --port 8796 --strictPort",
     "build": "vite build",
     "preview": "vite preview --host 127.0.0.1 --port 8797",
-    "test": "node --test --test-concurrency=4 tests/topology-smoke.mjs tests/worker-regression.mjs tests/geolo.mjs tests/piece.mjs tests/outcrop.mjs tests/occlusion.mjs tests/reduction.mjs tests/fracture.mjs tests/buried.mjs tests/decimate.mjs tests/formations.mjs tests/slate.mjs tests/terrain.mjs tests/surfaces.mjs",
+    "test": "node --test --test-concurrency=4 tests/topology-smoke.mjs tests/worker-regression.mjs tests/geolo.mjs tests/piece.mjs tests/outcrop.mjs tests/occlusion.mjs tests/reduction.mjs tests/fracture.mjs tests/buried.mjs tests/decimate.mjs tests/formations.mjs tests/slate.mjs tests/terrain.mjs tests/surfaces.mjs tests/study-url.mjs",
     "test:build": "npm run build && node tests/production-smoke.mjs",
     "benchmark:worker": "node tests/worker-benchmark.mjs",
     "benchmark:creek": "node tools/creek.mjs",

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>GeoloJS · Field studies</title>
+<title>GeoloJS · Explore rocks in 3D</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23ae4b2c' d='M1 17 13 3 26 1 32 9 19 10ZM1 20 20 13 31 12 32 17 4 26ZM5 29 22 22 32 20 29 28 17 31Z'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="./demo/style.css">
 </head>
@@ -10,62 +10,78 @@
 <header>
   <div class="primary">
     <div class="brand"><svg width="26" height="24" viewBox="0 0 35 31" fill="currentColor" aria-hidden="true"><path d="M1 18 13 3 26 1 32 9 19 10Z M1 21 20 13 32 12 34 17 20 19 4 26Z M5 29 21 22 34 20 30 27 17 30Z"/></svg><span>GeoloJS</span></div>
-    <nav aria-label="Study">
-      <button data-view="cabinet" aria-pressed="true">Cabinet</button>
-      <button data-view="outcrop">Outcrop</button>
-      <button data-view="cut">Section</button>
-      <button data-view="stones">Specimens</button>
-      <button data-view="field">Field edge</button>
+    <nav aria-label="Scenes">
+      <button data-view="cabinet" aria-pressed="true" title="Explore columns, boulders and towers shaped by cooling or erosion"><span class="long">Rock formations</span><span class="short">Formations</span></button>
+      <button data-view="outcrop" aria-pressed="false" title="Follow the same rock from a cliff to the stream below"><span class="long">Cliff & creek</span><span class="short">Cliff</span></button>
+      <button data-view="cut" aria-pressed="false" title="Look inside a cliff and slide out a sandstone slab"><span class="long">Cross-section</span><span class="short">Cutaway</span></button>
+      <button data-view="stones" aria-pressed="false" title="Compare a boulder, a slab, standing stones and river pebbles"><span class="long">Individual stones</span><span class="short">Stones</span></button>
+      <button data-view="field" aria-pressed="false" title="See how loose stones rest on different slopes"><span class="long">Field edge</span><span class="short">Field</span></button>
     </nav>
+  </div>
+  <div class="quality">
+    <button id="seed" aria-label="New variation"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h2c5 0 8 12 13 12h3m-3-3 3 3-3 3M3 18h2c2 0 3-1.6 4.5-3.7M14.5 9.7C16 7.6 17 6 19 6h2m-3-3 3 3-3 3"/></svg><span>New<span class="more"> variation</span></span><output id="number"></output></button>
+    <select id="lod" aria-label="Detail level" title="Change the amount of geometry without moving the camera"><option value="near">High detail</option><option value="mid">Mid detail</option><option value="far">Low detail</option></select>
   </div>
   <div class="actions">
     <div id="camera" role="group" aria-label="Camera">
-      <button id="reset" title="Reset camera" aria-label="Reset camera"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5"/><path d="M2 12h5m10 0h5M12 2v5m0 10v5"/></svg></button>
-      <button id="move" title="Camera traverse" aria-label="Camera traverse" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M6 4l13 8-13 8z"/><path d="M8 5v14m8-14v14"/></svg></button>
-      <button id="turn" hidden title="Turn section around" aria-label="Turn section around"><svg viewBox="0 0 24 24"><path d="M3 8h18l-4-4M21 16H3l4 4"/></svg></button>
+      <button id="reset" title="Return to the starting camera angle" aria-label="Reset camera"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.5"/><path d="M2 12h5m10 0h5M12 2v5m0 10v5"/></svg><span>Reset</span></button>
+      <button id="move" title="Play a short camera tour" aria-label="Camera tour" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4l13 8-13 8z"/><path d="M8 5v14m8-14v14"/></svg><span>Tour</span></button>
+      <button id="turn" hidden title="See the other side of the cut" aria-label="Flip cross-section"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h18l-4-4M21 16H3l4 4"/></svg><span>Flip</span></button>
     </div>
-    <button id="info" popovertarget="title" title="About this study" aria-label="About this study"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.4"/></svg></button>
-    <a href="https://github.com/maxliebscher/GeoloJS" aria-label="GeoloJS on GitHub">GitHub <svg viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
+    <button id="info" popovertarget="title" title="How to explore this scene" aria-label="Help and scene information"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.3 9a2.8 2.8 0 1 1 4.7 2c-1.2 1-2 1.1-2 2.5m0 3.2v.1"/></svg><span>Help</span></button>
+    <a href="https://github.com/maxliebscher/GeoloJS" aria-label="GeoloJS on GitHub">GitHub <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
   </div>
-  <div class="settings">
-    <div class="selection">
-      <div id="kinds" class="palette" role="group" aria-label="Formation">
-        <button data-kind="basalt" aria-pressed="true"><i></i>Basalt</button>
-        <button data-kind="concretion"><i></i>Concretions</button>
-        <button data-kind="hoodoo"><i></i>Hoodoos</button>
-        <button data-kind="tsingy"><i></i>Tsingy</button>
-        <button data-kind="tufa"><i></i>Tufa</button>
-      </div>
-      <div id="palette" class="palette" role="group" aria-label="Rock" hidden>
-        <button data-rock="sandstone" aria-pressed="true"><i></i>Sandstone</button>
-        <button data-rock="gohrisch"><i></i>Gohrisch</button>
-        <button data-rock="limestone"><i></i>Limestone</button>
-        <button data-rock="granite"><i></i>Granite</button>
-      </div>
-      <div class="parameters">
-        <select id="variant" aria-label="Form" title="Formation variant" hidden></select>
-        <select id="form" aria-label="Sandstone formation" title="Formation" hidden><option value="wall">Wall</option><option value="shelf">Shelf</option><option value="pillar">Pillar</option><option value="alcove" hidden>Alcove</option></select>
-        <label id="finish" hidden><span>Surface</span><select id="surface" aria-label="Stone surface" title="Stone surface"><option value="">Original rock</option></select></label>
-        <label id="process" hidden><b></b><span></span><input type="range" min="0" max="1" step=".01" value=".45"><span></span></label>
-        <label id="refit" hidden>Refit <input id="separation" aria-label="Separate the fractured slab" type="range" min="0" max="100" step="1" value="74"> <span>Pull out</span></label>
-        <select id="slope" aria-label="Slope" title="Slope" hidden><option value="real">Survey</option><option value="level">Level</option><option value="steep">Steep +</option><option value="reverse">Steep −</option></select>
-        <select id="environment" aria-label="Surroundings" title="Surroundings" hidden><option value="graybox">Graybox</option><option value="woodland">Woodland</option></select>
-      </div>
+  <div id="stats" title="Triangle count and draw calls for the rocks, renderer and scene build time" aria-live="polite">Building preview…</div>
+  <div class="selection">
+    <div id="kinds" class="palette" role="group" aria-label="Formation type">
+      <button data-kind="basalt" aria-pressed="true" title="Lava cools into columns and steps"><i></i><span class="long">Basalt columns</span><span class="short">Columns</span></button>
+      <button data-kind="concretion" aria-pressed="false" title="Concretions grow into rounded boulders and can split open"><i></i><span class="long">Round boulders</span><span class="short">Boulders</span></button>
+      <button data-kind="hoodoo" aria-pressed="false" title="Wind and rain carve towers called hoodoos"><i></i><span class="long">Rock towers</span><span class="short">Towers</span></button>
+      <button data-kind="tsingy" aria-pressed="false" title="Rain carves limestone into sharp ridges called tsingy"><i></i><span class="long">Stone blades</span><span class="short">Blades</span></button>
+      <button data-kind="tufa" aria-pressed="false" title="Spring water deposits porous limestone around plants"><i></i><span class="long">Porous tufa</span><span class="short">Tufa</span></button>
     </div>
-    <div class="quality">
-      <button id="seed" title="Change seed"><span>Seed 42</span><svg viewBox="0 0 24 24"><path d="M20 6v5h-5M4 18v-5h5M5 8a8 8 0 0 1 15 3M4 13a8 8 0 0 0 15 3"/></svg></button>
-      <select id="lod" aria-label="Detail" title="Level of detail"><option value="near">Near</option><option value="mid">Mid</option><option value="far">Far</option></select>
-      <select id="profile" aria-label="Geometry budget" title="Geometry budget" hidden><option value="game">Game</option><option value="full">Full</option></select>
-      <button id="export" hidden disabled title="Download the formation as a GLB with vertex colors">GLB <svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></button>
+    <div id="palette" class="palette" role="group" aria-label="Rock shape" hidden>
+      <span class="label">Shape</span>
+      <button data-rock="sandstone" aria-pressed="true" title="Layered red sandstone. Select to restore its natural surface."><i></i>Sandstone</button>
+      <button data-rock="gohrisch" aria-pressed="false" title="Dark sandstone from the Elbe valley. Select to restore its natural surface."><i></i>Gohrisch</button>
+      <button data-rock="limestone" aria-pressed="false" title="Pale limestone with blocky fractures. Select to restore its natural surface."><i></i>Limestone</button>
+      <button data-rock="granite" aria-pressed="false" title="Granite with rounded blocks. Select to restore its natural surface."><i></i>Granite</button>
     </div>
+    <div class="parameters">
+      <select id="variant" aria-label="Formation example" title="Choose an example"></select>
+      <select id="form" aria-label="Cliff shape" title="Change the shape of the cliff" hidden><option value="wall">Wall</option><option value="shelf">Shelf</option><option value="pillar">Pillar</option><option value="alcove" hidden>Alcove</option></select>
+      <label id="finish" hidden><span class="label">Surface</span><select id="surface" aria-label="Stone surface" title="Change the surface while keeping the shape"><option value="">Original rock</option></select></label>
+      <label id="process"><b>Cooling</b><span>Slow</span><input aria-label="Cooling" type="range" min="0" max="1" step=".01" value=".35"><span>Fast</span></label>
+      <label id="refit" hidden><b>Move slab</b><span>In</span><input id="separation" aria-label="Slide the slab in and out" type="range" min="0" max="100" step="1" value="74"><span>Out</span></label>
+      <button id="try-slab" hidden title="Switch to a sandstone wall and slide the broken slab out"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h11v12H3zm5 6h13m-4-4 4 4-4 4"/></svg><span>Try <span class="more">sandstone </span>slab</span></button>
+      <label id="terrain" hidden><span class="label">Slope</span><select id="slope" aria-label="Ground slope"><option value="real">Measured</option><option value="level">Flat</option><option value="steep">Steep uphill</option><option value="reverse">Steep downhill</option></select></label>
+      <label id="backdrop" hidden><span class="label">Setting</span><select id="environment" aria-label="Surroundings"><option value="graybox">Studio</option><option value="woodland">Woodland</option></select></label>
+    </div>
+    <div class="mode">
+      <select id="profile" aria-label="Mesh budget" title="Light mesh uses fewer triangles. Full mesh keeps more of the rock shape." hidden><option value="game">Light mesh</option><option value="full">Full mesh</option></select>
+      <button id="export" disabled title="Download the rock formation with vertex colors as a GLB file" aria-label="Download 3D model"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg><span>Download<span class="more"> 3D</span></span></button>
+    </div>
+    <div class="hint" aria-hidden="true"><span>Drag to rotate <i></i> Scroll to zoom</span></div>
   </div>
-  <div id="stats" aria-live="polite">Building preview…</div>
-  <section id="title" popover>
-    <small id="eyebrow">Cabinet of curiosities</small>
-    <h1>Organ pipes</h1>
+  <section id="title" popover aria-label="Scene guide">
+    <button class="close" popovertarget="title" popovertargetaction="hide" aria-label="Close help"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+    <small id="eyebrow"></small>
+    <h1></h1>
     <p id="caption"></p>
+    <div class="guide">
+      <p id="tip"></p>
+      <dl>
+        <dt>Rotate</dt><dd>Drag the rock.</dd>
+        <dt>Zoom</dt><dd>Scroll or pinch.</dd>
+        <dt>Camera</dt><dd><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.5"/><path d="M2 12h5m10 0h5M12 2v5m0 10v5"/></svg> Reset view <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4l13 8-13 8z"/></svg> Play tour</dd>
+        <dt>Undo</dt><dd>Go back in your browser.</dd>
+        <dt>Detail</dt><dd id="detail-tip"></dd>
+      </dl>
+    </div>
+    <div class="links"><button id="copy"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 5V3H4v13h1"/></svg><span aria-live="polite">Copy scene link</span></button><a href="https://github.com/maxliebscher/GeoloJS">GitHub ↗</a></div>
+    <input id="share-url" aria-label="Scene link to copy" readonly hidden>
   </section>
 </header>
-<canvas aria-label="Interactive rock study. Drag to orbit and scroll to zoom."></canvas>
+<canvas aria-label="Interactive rock study. Drag to rotate and scroll or pinch to zoom."></canvas>
 <script type="module" src="./demo/main.js"></script>
 </body></html>

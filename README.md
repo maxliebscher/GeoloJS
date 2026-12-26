@@ -30,7 +30,11 @@ GeoloJS builds rock formations, loose stones and gravel from a seed and a handfu
 
 ## Cabinet of curiosities
 
-Every picture opens a live scene. Pick a study in the top bar, then choose a formation and drag its slider. **Seed** generates a new example. The **ⓘ** button explains what shaped the rock. On small screens it also shows triangle counts and build time.
+Every picture opens a live scene. In **Rock formations**, choose a shape and drag its slider. **New variation** generates another example. **Download 3D** saves the rocks as a GLB file.
+
+To explore a fracture, open **Cross-section** and drag **Move slab**. If you have a different rock selected, choose **Try sandstone slab**. **Flip** shows the opposite side.
+
+Use your browser’s Back button to undo a choice. **Help → Copy scene link** shares the current rock, surface, variation and slider settings. Camera movement stays local.
 
 ### Born in fire
 
@@ -94,7 +98,7 @@ Follow one [red sandstone](https://maxliebscher.github.io/GeoloJS/?environment=w
 
 ### Stone surfaces
 
-Compare [banded gneiss](https://maxliebscher.github.io/GeoloJS/?surface=gneiss), [travertine](https://maxliebscher.github.io/GeoloJS/?surface=travertine&view=stones) or [desert varnish](https://maxliebscher.github.io/GeoloJS/?surface=varnish&view=cut) in **Outcrop**, **Section**, **Specimens** and **Field edge**. The **Surface** menu changes the finish while keeping the camera and geometry in place. Choose **Original rock** to return to the host material.
+Compare [banded gneiss](https://maxliebscher.github.io/GeoloJS/?surface=gneiss), [travertine](https://maxliebscher.github.io/GeoloJS/?surface=travertine&view=stones) or [desert varnish](https://maxliebscher.github.io/GeoloJS/?surface=varnish&view=cut) in **Cliff & creek**, **Cross-section**, **Individual stones** and **Field edge**. Pick a rock under **Shape** to get its natural appearance. **Surface** changes the finish while keeping the camera and geometry in place. Pick the rock again or choose **Original rock** to restore its own surface.
 
 All ten [procedural finishes](docs/guide.md#stone-surfaces) supply tileable color, normals, roughness and height without scans or a renderer.
 
@@ -139,9 +143,9 @@ The [guide](docs/guide.md) covers every option, from process values and fracture
 
 ## Run locally
 
-Use Node.js 24 and run `npm ci` followed by `npm run dev`. Open [the local demo](http://127.0.0.1:8796/). Drag to orbit, scroll to zoom, use the crosshair to recenter and the play button for a short traverse. The example pauses when idle and caps motion at 60 fps. Use `?gl` to force WebGL 2, `?raw` for rock vertex colors or `?synthetic` to omit both optional scans. Start on a [shelf](https://maxliebscher.github.io/GeoloJS/?form=shelf), [cut pillar](https://maxliebscher.github.io/GeoloJS/?form=pillar&view=cut), [specimen group](https://maxliebscher.github.io/GeoloJS/?view=stones) or [measured field edge](https://maxliebscher.github.io/GeoloJS/?view=field). The parameters `rock`, `seed`, `lod` and `slope` also accept the values used by the example.
+Use Node.js 24 and run `npm ci` followed by `npm run dev`. Open [the local demo](http://127.0.0.1:8796/). Drag to rotate and scroll or pinch to zoom. **Reset** recenters the camera and **Tour** starts a short camera move. The example pauses when idle and caps motion at 60 fps. Use `?gl` to force WebGL 2, `?raw` for rock vertex colors or `?synthetic` to omit both optional scans. Start on a [shelf](https://maxliebscher.github.io/GeoloJS/?form=shelf), [cut pillar](https://maxliebscher.github.io/GeoloJS/?form=pillar&view=cut), [specimen group](https://maxliebscher.github.io/GeoloJS/?view=stones) or [measured field edge](https://maxliebscher.github.io/GeoloJS/?view=field). The parameters `rock`, `seed`, `lod` and `slope` also accept the values used by the example.
 
-To install your own build, run `npm pack` here, then install the resulting tarball in the consuming project with `npm install /path/to/geolojs-0.6.0.tgz`. Install `three@0.185.0` for the adapters. The core imports no renderer and has no clock, camera, editor, network requests or animation loop.
+To install your own build, run `npm pack` here, then install the resulting tarball in the consuming project with `npm install /path/to/geolojs-0.6.1.tgz`. Install `three@0.185.0` for the adapters. The core imports no renderer and has no clock, camera, editor, network requests or animation loop.
 
 The trailer renders from the same demo with `npm run film`. It needs ffmpeg.
 
