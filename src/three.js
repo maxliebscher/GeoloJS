@@ -80,3 +80,44 @@ export function gravelMaps(fines,options) {
   const data=Array.isArray(fines)?gravelData(fines,options):fines
   return {map:tileTexture(data.albedo,data),normalMap:tileTexture(data.normals,data)}
 }
+
+// Object coordinates measured in metres. Avoid UV seams on returns and roots.
+export function soilMaterial() {
+  const material=new MeshStandardMaterial({vertexColors:true,roughness:.96})
+  material.onBeforeCompile=shader=>{
+    shader.vertexShader='varying vec3 soilPoint;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\nsoilPoint=position;')
+    shader.fragmentShader=`
+      varying vec3 soilPoint;
+      float soilHash(vec3 p) {
+        p=fract(p*vec3(.1031,.1030,.0973));
+        p+=dot(p,p.yzx+33.33);
+        return fract((p.x+p.y)*p.z);
+      }
+      float soilNoise(vec3 p) {
+        vec3 i=floor(p),f=fract(p);
+        f=f*f*(3.-2.*f);
+        vec3 a=vec3(1.,0.,0.);
+        return mix(mix(mix(soilHash(i),soilHash(i+a),f.x),
+                       mix(soilHash(i+a.yxz),soilHash(i+a.xxy),f.x),f.y),
+                   mix(mix(soilHash(i+a.yzx),soilHash(i+a.xyx),f.x),
+                       mix(soilHash(i+a.yxx),soilHash(i+1.),f.x),f.y),f.z)-.5;
+      }
+    `+shader.fragmentShader.replace('#include <color_fragment>',`
+      #include <color_fragment>
+      float footprint=length(fwidth(soilPoint));
+      float grains=soilNoise(soilPoint*415.)*(1.-smoothstep(.001,.004,footprint));
+      float grit=soilNoise(soilPoint*1290.)*(1.-smoothstep(.00035,.0016,footprint));
+      float fleck=soilNoise(soilPoint*121.)*(1.-smoothstep(.004,.012,footprint));
+      diffuseColor.rgb*=max(.15,1.+grains*.91+grit*.76+fleck*.55);
+    `).replace('#include <normal_fragment_maps>',`
+      #include <normal_fragment_maps>
+      float height=.0016*fleck+.0008*grains+.00029*grit;
+      vec3 dx=dFdx(-vViewPosition),dy=dFdy(-vViewPosition);
+      vec3 rx=cross(dy,normal),ry=cross(normal,dx);
+      float det=dot(dx,rx);
+      normal=normalize(normal-sign(det)*(dFdx(height)*rx+dFdy(height)*ry)/max(abs(det),1.e-10));
+    `)
+  }
+  return material
+}
