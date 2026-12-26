@@ -71,7 +71,7 @@ function stations(path,closed,step,rows) {
 }
 
 function buffers() {
-  const p=[],colors=[],indices=[]
+  const p=[],colors=[],indices=[],seams=[]
   function vertex(x,y,z,color,light=1) {
     colors.push(color[0]*light,color[1]*light,color[2]*light)
     return p.push(x,y,z)/3-1
@@ -89,6 +89,10 @@ function buffers() {
         normals[j+2]+=x*v-y*u
       }
     }
+    for(const [a,b] of seams)for(let k=0;k<3;k++) {
+      normals[3*a+k]+=normals[3*b+k]
+      normals[3*b+k]=normals[3*a+k]
+    }
     const min=[Infinity,Infinity,Infinity],max=min.map(x=>-x)
     const positions=new Float32Array(p)
     for(let i=0;i<p.length;i+=3) {
@@ -102,7 +106,7 @@ function buffers() {
     return {positions,normals,colors:new Float32Array(colors),indices:new Uint32Array(indices),
       triangles:indices.length/3,bounds:{min,max}}
   }
-  return {vertex,quad,indices,finish}
+  return {vertex,quad,indices,seams,finish}
 }
 
 const blend=(a,b,t)=>a.map((v,i)=>mix(v,b[i],t))
@@ -173,8 +177,8 @@ export function soilProfile({id='soil',seed=42,lod='near',path,closed=false,top=
         const t=j/rows,y=mix(levels[k],levels[k+1],t),depth=c.y-y,up=y-c.foot
         const grain=fbm3(33*x,33*y,33*z,2),mass=fbm3(x*3,y*2,z*3,4)
         const color=sediment(layer,beds[k-1],beds[k+1],t,h,s,grain,distance)
-        let out=.055*mass+grain*(type==='topsoil'?.022:.012)
-        let light=1+.38*mass+.34*grain
+        let out=.055*mass+grain*(type==='topsoil'?.022:.009)
+        let light=1+.45*mass+.41*grain+.16*fbm3(x*11,y*11,z*11,3)
         if(roof) {
           out+=.063*clamp(1-(depth-(c.y-levels[1])*.55)/.085,0,1)
           light*=1-.43*fade((y-levels[1]+.045)/.09)
@@ -204,6 +208,7 @@ export function soilProfile({id='soil',seed=42,lod='near',path,closed=false,top=
         light*=1-.22*c.scar*fade((up-.6)/.28)
         const point=j===0&&k?c.bottom:[x+nx*out,y,z+nz*out]
         const index=mesh.vertex(...point,color,light)
+        if(!j&&k&&beds[k-1].boundary==='gradual')mesh.seams.push([c.column.at(-1),index])
         column.push(index)
         if(j===0)boundaries[k].top.push(point)
         if(j===rows) {
@@ -277,8 +282,8 @@ function decorate(mesh,rand,c,point,type,color,step,j,k,fan) {
   }
   const crumb=type==='topsoil'||type==='turf'
   const density=fan>0?510:type==='gravel'?330:crumb?420:type==='chalk'||type==='weatheredRock'?53:14
-  if(j&&rand()<density*step*step) {
-    const r=(.006+rand()**2*.039)*(crumb?.39:1)
+  if(j&&point[1]>c.foot+.009&&rand()<density*step*step) {
+    const r=Math.min((point[1]-c.foot)*.78,(.006+rand()**2*.039)*(crumb?.39:1))
     const base=crumb||type==='chalk'?color:blend(color,[.28,.25,.22],rand())
     const tint=.42+1.12*rand()
     clast(mesh,rand,point,c,r,base.map(v=>v*tint))

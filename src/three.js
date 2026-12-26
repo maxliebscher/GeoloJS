@@ -106,10 +106,13 @@ export function soilMaterial() {
     `+shader.fragmentShader.replace('#include <color_fragment>',`
       #include <color_fragment>
       float footprint=length(fwidth(soilPoint));
-      float grains=soilNoise(soilPoint*415.)*(1.-smoothstep(.001,.004,footprint));
-      float grit=soilNoise(soilPoint*1290.)*(1.-smoothstep(.00035,.0016,footprint));
-      float fleck=soilNoise(soilPoint*121.)*(1.-smoothstep(.004,.012,footprint));
-      diffuseColor.rgb*=max(.15,1.+grains*.91+grit*.76+fleck*.55);
+      vec3 q=mat3(.36,.48,-.8,-.8,.60,0.,.48,.64,.60)*soilPoint;
+      float grains=soilNoise(q*485.)*(1.-smoothstep(.001,.004,footprint));
+      float grit=soilNoise((q.zxy+soilPoint.yzx)*873.)*(1.-smoothstep(.00045,.0023,footprint));
+      float fleck=soilNoise(q.yzx*158.)*(1.-smoothstep(.004,.012,footprint));
+      float inclusion=smoothstep(.22,.39,grains+grit*.46);
+      diffuseColor.rgb*=max(.12,1.+grains*.84+grit*1.08+fleck*.48);
+      diffuseColor.rgb+=vec3(.18,.139,.085)*inclusion;
     `).replace('#include <normal_fragment_maps>',`
       #include <normal_fragment_maps>
       float height=.0016*fleck+.0008*grains+.00029*grit;
