@@ -134,6 +134,7 @@ This uses vertex colors and works with any Three.js renderer. For weathering, mo
 | Few draw calls | One indexed buffer per rock type and cell |
 | Distance levels | `near`, `mid` and `far` share a plan. The spires go from 26,572 to 10,248 to 2,456 triangles. |
 | Collision | One convex prism per column, tower or blade. The prisms keep the tsingy corridor open for a body of 0.3 m radius. |
+| Pits and trenches | [Layered soil cuts](docs/guide.md#soil-profiles) with sampled contacts, roots and loose gravel |
 | Your own terrain | [Pass your triangles](docs/guide.md#ground-and-contacts), and stones rest on the faces you draw |
 | Rivers | [Wet rock and moss](docs/guide.md#streams-and-moisture) that follow a sloping water surface |
 | No stalls | [Module worker](docs/guide.md#threejs-and-workers) with transferred buffers |

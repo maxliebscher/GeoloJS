@@ -87,6 +87,43 @@ The counts are for seed 42. Fast cooling makes more and slimmer columns and can 
 - For a tufa cascade, use `restOn` to place a `ledge` across supporting pieces. Use `loose: false` and an `embed` for upright pillars. Pockets darken the vertex colors. The material uses the `weather` map to resolve fine pores.
 - `kind: 'drum'` on a piece makes a broken column segment. Set `pigment: [r, g, b]` on a piece to tint talus like its parent formation.
 
+## Soil profiles
+
+```js
+import { soilProfile } from 'geolojs'
+import { mesh, soilMaterial } from 'geolojs/three'
+
+const cut = soilProfile({
+  path: [[0, 0], [2, 0], [4, .45]], top: 1.9, seed: 42, toolMarks: true,
+  layers: [
+    { type: 'turf', thickness: .08 },
+    { type: 'topsoil', thickness: .28, boundary: 'gradual' },
+    { type: 'clay', thickness: .65, waviness: .08, dip: .02,
+      lenses: [{ type: 'sand', at: 1.4, width: 1.2, thickness: .14 }] },
+    { type: 'chalk', thickness: .89 }
+  ]
+})
+scene.add(mesh(cut, soilMaterial()))
+
+// Seat a marker on the clay contact at the first sample past one metre.
+const i = cut.stations.findIndex(s => s >= 1)
+const clay = cut.boundaries.find(b => b.type === 'clay')
+marker.position.set(...clay.top[i])
+```
+
+[Open the example locally](http://127.0.0.1:8796/soil.html). Choose a preset and orbit or zoom. Try `?preset=clayOverChalk&view=close` or change the view to `roots`, `toe`, `eye` or `far`. The console reports generation time, submitted triangles and calls per build.
+
+- Pass a two-point XZ line or points sampled along a curve. The exposed side lies to the right as seen from above (+Z along +X). Set `closed: true` for the inside of a pit. Either winding works. Sampling starts at the first point and follows positive signed area in XZ around a pit. The floor, backfill and surrounding ground belong to the host. Leave space for up to .38 m of debris and avoid tight folds or self-crossing paths.
+- `top` is a Y coordinate (default 0) or a function of distance, X and Z. Use local coordinates in metres and a continuous top around closed loops. The default `lod` is `near` (about 12 mm between samples), with `mid` (25 mm) and `far` (55 mm) for distance. Details are resampled per tier. A cut can contain up to 1.2 million wall grid samples before decoration.
+- Omit `layers` and choose `preset` from `loessOverGravel` (default), `clayOverChalk`, `riverTerrace` or `forestBrownEarth`. Custom layers run from top to bottom. Types are `turf`, `topsoil`, `clay`, `sand`, `gravel`, `loess`, `chalk`, `weatheredRock`, `bedrock`, `ash` (burnt deposit) and `cultural`. Override `color` with linear RGB.
+- Each lower boundary follows cumulative nominal `thickness`. Add `waviness` in metres (default .065) and `dip` as vertical drop per metre along the line from its midpoint, or along +X from the first point for a pit. The layer retains at least 35% of nominal thickness to keep contacts ordered. Set both to zero throughout for constant thickness. A `sharp` contact keeps distinct colours. A `gradual` contact blends them over roughly 95 mm on each side.
+- A lens sits within its host, centred near path distance `at` with full `width` along the line and nominal vertical `thickness`. Its sediment changes the exposed material and relief. Small lenses need several grid samples to resolve. Set `slumps: false` for an undisturbed foot or `toolMarks: true` for a freshly cut face.
+- `boundaries` follows layer order. Each entry contains `type`, XYZ polylines `top` and `bottom`, and `start` and `count` in index elements including decoration. The polylines sample the wall itself, excluding projecting stones and roots. Interpolate adjacent samples by `stations` for intermediate distances. Close a pit by joining the last sample to the first at `length`. Lenses have no separate boundary entry.
+
+The core returns indexed geometry with linear vertex colours. The optional WebGL `soilMaterial()` adds fine, non-tiled grain in metre-scale model coordinates. Keep mesh scale at one. Use the plain `mesh(cut)` for a renderer-independent vertex colour preview in Three.js.
+
+The presets are illustrative. For horizon order and colour contrasts, compare the [Jacobs et al. observations](https://github.com/ncss-tech/aqp/blob/master/inst/example-data/jacobs2000-hz-data.csv) (dark Ap over higher-chroma Btc) and [Bergstrom et al. profiles](https://github.com/ncss-tech/aqp/blob/master/misc/example-data/bergstrom2019/horizon-data.csv) (A, Bw and C horizons). Colours are artistic approximations.
+
 ## Slate along a line
 
 ```js
