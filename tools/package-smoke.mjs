@@ -8,7 +8,8 @@ import assert from 'node:assert/strict'
 // Pack through npm's own JS entrypoint, including on Windows.
 const root=resolve('output')
 mkdirSync(root,{recursive:true})
-const [pkg]=JSON.parse(execFileSync(process.execPath,[process.env.npm_execpath,'pack','--json','--pack-destination',root],{encoding:'utf8'}))
+const packed=JSON.parse(execFileSync(process.execPath,[process.env.npm_execpath,'pack','--json','--pack-destination',root],{encoding:'utf8'}))
+const pkg=Array.isArray(packed)?packed[0]:(packed.files?packed:Object.values(packed)[0])
 assert.ok(pkg.files.every(f=>f.path.startsWith('src/')||['LICENSE','README.md','package.json','THIRD_PARTY.md'].includes(f.path)))
 const dir=mkdtempSync(join(root,'audit-'))
 try {

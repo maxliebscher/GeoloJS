@@ -16,10 +16,11 @@ export function heightAt(grid,x,z) {
 export const isPatch=grid=>!!grid?.indices
 const patches=new WeakMap()
 
-export function checkPatch({positions:p,indices:i}) {
-  if(!p||p.length<9||p.length%3||!i.length||i.length%3)throw RangeError('Invalid terrain patch')
+export function checkPatch(patch) {
+  const {positions:p,indices:i}=patch??{}
+  if(!p||!i||p.length<9||p.length%3||!i.length||i.length%3)throw RangeError('Invalid terrain patch')
   for(let k=0;k<p.length;k++)if(!Number.isFinite(p[k]))throw RangeError('Invalid terrain patch position')
-  for(let k=0;k<i.length;k++)if(!(i[k]>=0&&i[k]<p.length/3))throw RangeError('Invalid terrain patch index')
+  for(let k=0;k<i.length;k++)if(!(Number.isInteger(i[k])&&i[k]>=0&&i[k]<p.length/3))throw RangeError('Invalid terrain patch index')
 }
 
 function patchIndex(patch) {

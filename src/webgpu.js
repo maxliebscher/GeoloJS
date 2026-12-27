@@ -83,9 +83,11 @@ function rockDetail(uv,material) {
 
 // Same graph for WebGPU and Three's WebGL 2 fallback. Maps are caller-owned.
 export function stoneMaterial(rock,{
-  surface,map,normalMap,roughnessMap,normalRoughness,tile=surface?.tile??lithologies[rock].tile,strength=.87,weather,erosion,laminae,fractures,formation='wall',faceScan=false,
+  surface,map,normalMap,roughnessMap,normalRoughness,tile,strength=.87,weather,erosion,laminae,fractures,formation='wall',faceScan=false,
   waterline=null,waterDistance=null,waterStage=0,moss=0,debug,occlusion=false,sourceCoordinates=false,joints=false
 }={}) {
+  if(typeof rock!=='string'||!Object.hasOwn(lithologies,rock))throw RangeError('Unknown rock '+rock)
+  if(tile===undefined)tile=surface?.tile??lithologies[rock].tile
   const finiteFloat=value=>Number.isFinite(value)&&Number.isFinite(Math.fround(value))
   if(!(finiteFloat(tile)&&tile>0))throw RangeError('tile must be positive and fit within the finite Float32 range')
   if(!finiteFloat(strength))throw RangeError('strength must fit within the finite Float32 range')

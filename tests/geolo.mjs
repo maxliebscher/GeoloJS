@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Worker} from 'node:worker_threads'
-import {cliffLine,compile,scatter,talusFan,Corridor,heightAt,stream,inside,auditMesh,lining,bed,finish,settle,fixedSurface,planSections,sampleMask,gravelData,sandstonePores,elbeBed,createHeightfieldKernelAdapter} from '../src/index.js'
+import {cliffLine,compile,scatter,talusFan,Corridor,heightAt,stream,inside,auditMesh,lining,bed,finish,settle,fixedSurface,planSections,sampleMask,gravelData,sandstonePores,elbeBed,createHeightfieldKernelAdapter,checkPatch} from '../src/index.js'
 import {sandstonePoreTexture,stoneMaterial} from '../src/webgpu.js'
 import {GeologyWorker} from '../src/client.js'
 import {mesh,gravelTexture,gravelCoverage,gravelMaps} from '../src/three.js'
@@ -298,8 +298,16 @@ test('large numeric inputs fail before geometry or bucket loops become unbounded
   assert.throws(()=>settle({positions:new Float32Array([0,0,0]),indices:new Uint16Array()},{yaw:NaN}),/yaw/)
   assert.throws(()=>marchingTetrahedra({nx:1e12,ny:2,nz:2,cell:1,values:new Float32Array(27)}),/samples/)
   assert.throws(()=>createSplineTerrainModifier([{x:0,z:0},{x:1e100,z:0}]),/10000 samples/)
-  const heightfield=createHeightfieldKernelAdapter({generateHeightfield:({width,height})=>new Float32Array(width*height),computeHeightfieldNormals:(h,w,ht)=>new Float32Array(w*ht*3)})
+  const heightfield=createHeightfieldKernelAdapter({generateHeightfield:({width,height})=>new Float32Array(width*height),computeHeightfieldNormals:(h,w,ht)=>new Float32Array(w*ht*3),hydraulicErosion:()=>{}})
   assert.throws(()=>heightfield.generateChunk({width:1e12,height:2}),/samples/)
+  assert.throws(()=>heightfield.erode(new Float32Array(4),1e12,2),/samples/)
+  assert.throws(()=>heightfield.erode(new Float32Array(3),2,2),/Float32Array/)
+  const shortKernel=createHeightfieldKernelAdapter({generateHeightfield:()=>new Float32Array(2),computeHeightfieldNormals:()=>new Float32Array(0)})
+  assert.throws(()=>shortKernel.generateChunk({width:2,height:2}),/samples/)
+  assert.throws(()=>checkPatch(null),RangeError)
+  assert.throws(()=>checkPatch({positions:new Float32Array(9)}),RangeError)
+  assert.throws(()=>checkPatch({positions:new Float32Array(9),indices:[0,0.5,2]}),RangeError)
+  assert.throws(()=>stoneMaterial('not-a-rock'),RangeError)
   const p=new Float32Array([0,0,0,1,0,0,0,1,0,0,0,1]),i=new Uint16Array([0,2,1,0,1,3,0,3,2,1,2,3])
   assert.throws(()=>taubinSmooth(p,i,Infinity),/iterations/)
   assert.throws(()=>taubinSmooth(p,i,1,1e100),/lambda/)

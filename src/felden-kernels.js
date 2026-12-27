@@ -48,20 +48,18 @@ export function createHeightfieldKernelAdapter(kernels) {
       }
 
       const rawHeights = kernels.generateHeightfield({ ...options, width, height, cellSize })
-      const heights =
-        rawHeights instanceof Float32Array
-          ? rawHeights
-          : rawHeights?.heights instanceof Float32Array
-            ? rawHeights.heights
-            : new Float32Array(rawHeights?.heights ?? rawHeights)
+      const heightData = rawHeights instanceof Float32Array ? rawHeights : (rawHeights?.heights ?? rawHeights)
+      if (!heightData || typeof heightData.length !== 'number' || heightData.length < samples) {
+        throw new RangeError('generateHeightfield must return at least width*height samples')
+      }
+      const heights = heightData instanceof Float32Array ? heightData : new Float32Array(heightData)
 
       const rawNormals = kernels.computeHeightfieldNormals(heights, width, height, cellSize)
-      const normals =
-        rawNormals instanceof Float32Array
-          ? rawNormals
-          : rawNormals?.normals instanceof Float32Array
-            ? rawNormals.normals
-            : new Float32Array(rawNormals?.normals ?? rawNormals)
+      const normalData = rawNormals instanceof Float32Array ? rawNormals : (rawNormals?.normals ?? rawNormals)
+      if (!normalData || typeof normalData.length !== 'number' || normalData.length < samples * 3) {
+        throw new RangeError('computeHeightfieldNormals must return at least width*height*3 components')
+      }
+      const normals = normalData instanceof Float32Array ? normalData : new Float32Array(normalData)
 
       return { heights, normals, width, height }
     },
@@ -81,8 +79,15 @@ export function createHeightfieldKernelAdapter(kernels) {
           'hydraulicErosion kernel is not available on the provided kernels object'
         )
       }
-      if (!Number.isInteger(width) || width < 2 || !Number.isInteger(height) || height < 2) {
+      if (!Number.isSafeInteger(width) || width < 2 || !Number.isSafeInteger(height) || height < 2) {
         throw new RangeError('width and height must be integers >= 2')
+      }
+      const samples = width * height
+      if (!Number.isSafeInteger(samples) || samples > 1500000) {
+        throw new RangeError('width*height must be at most 1500000 samples')
+      }
+      if (!(heights instanceof Float32Array) || heights.length < samples) {
+        throw new RangeError('heights must be a Float32Array with at least width*height samples')
       }
       kernels.hydraulicErosion(heights, width, height, opts)
       return heights
