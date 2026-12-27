@@ -85,6 +85,7 @@ export function gravelMaps(fines,options) {
 // Object coordinates measured in metres. Avoid UV seams on returns and roots.
 export function soilMaterial() {
   const material=new MeshStandardMaterial({vertexColors:true,roughness:.96,side:DoubleSide})
+  material.customProgramCacheKey=()=>'geolojs-soil-v1'
   material.onBeforeCompile=shader=>{
     shader.vertexShader='varying vec3 soilPoint;\n'+shader.vertexShader.replace('#include <begin_vertex>',
       '#include <begin_vertex>\nsoilPoint=position;')
