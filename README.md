@@ -1,5 +1,5 @@
 <h1 align="center">GeoloJS</h1>
-<p align="center">Procedural rock arches, riverbanks and soil for <strong>Three.js</strong> · WebGPU &amp; WebGL&nbsp;2</p>
+<p align="center">Procedural gorges, natural arches, riverbanks and soil for <strong>Three.js</strong> · WebGPU &amp; WebGL&nbsp;2</p>
 
 <p align="center">
   <a href="https://maxliebscher.github.io/GeoloJS/"><img src="docs/media/open-lab.svg" width="328" alt="Open the live lab"></a>
@@ -15,6 +15,8 @@
 <p align="center">
   <a href="https://maxliebscher.github.io/GeoloJS/GeoloJS-Launch.mp4"><strong>Launch trailer · 31 seconds · Sound on</strong></a><br>
   <a href="#cabinet-of-curiosities">Gallery</a> ·
+  <a href="#gorges-and-rockfall">Gorges</a> ·
+  <a href="#landforms">Landforms</a> ·
   <a href="#natural-arches">Arches</a> ·
   <a href="#banks-and-cuts">Banks &amp; cuts</a> ·
   <a href="#quick-start">Quick&nbsp;start</a> ·
@@ -23,6 +25,8 @@
   <a href="THIRD_PARTY.md">Sources</a> ·
   <a href="LICENSE">MIT</a>
 </p>
+
+**[Follow the gorge](https://maxliebscher.github.io/GeoloJS/?view=gorge).** Walk beneath a wedged boulder, then compare the wall **Before** and **After** a rockfall. The missing stone lies in the streambed, down to the last fracture vertex.
 
 **[Walk through a rock gate](https://maxliebscher.github.io/GeoloJS/?kind=arch).** Press **Tour** to pass under the sandstone roof. Select **Natural arches** again to try the desert span and the sea arch.
 
@@ -36,13 +40,44 @@ GeoloJS builds rock formations, loose stones and gravel from a seed and a handfu
 
 ## Cabinet of curiosities
 
-Every picture opens a live scene. Use **← →** to step through the 46 examples. On a phone, swipe across **Browse**. Open **Browse** to pick a picture or **Play highlights** to let the scenes advance. Scroll over a menu to change just that setting.
+Every picture opens a live scene. **Random** (or **R**) picks a different example and generates a new seed. **Vary scene** keeps your settings and generates the next variation. Back returns to the previous result. Use **← →** to step through the 56 examples. On a phone, swipe across **Browse**. Open **Browse** to pick a picture or **Play highlights** to let the scenes advance. Scroll over a menu to change just that setting.
 
-In **Formations**, select a family again to cycle through its shapes. Drag the slider to change the rock. **New variation** generates another example. **Download 3D** saves the rocks as a GLB file.
+In **Formations**, select a family again to cycle through its shapes. Drag the slider to change the rock. **Download 3D** saves the rocks as a GLB file.
 
 To explore a fracture, open **Cross-section** and drag the slab directly or use **Move slab**. Drag the wall to rotate the view. If you have a different rock selected, choose **Try sandstone slab**. **Flip** shows the opposite side.
 
-Use your browser’s Back button to undo a choice. **Help → Copy scene link** shares the current rock, surface, variation and slider settings. Camera movement stays local.
+Use your browser’s Back button to undo a choice. **Help → Copy scene link** shares the current rock, surface, variation and slider settings. Gorge links remember the distance along the walk. Free camera angles stay local.
+
+### Gorges and rockfall
+
+<p align="center">
+  <a href="https://maxliebscher.github.io/GeoloJS/?view=gorge"><img src="docs/media/gorge-saxony.webp" width="100%" alt="A fresh break above fallen Elbe sandstone in a wooded ravine"></a>
+  <a href="https://maxliebscher.github.io/GeoloJS/?view=gorge&amp;gorge=alpine"><img src="docs/media/gorge-alpine.webp" width="49%" alt="A blue-green Alpine river narrows between inclined beds of limestone"></a>
+  <a href="https://maxliebscher.github.io/GeoloJS/?view=gorge&amp;gorge=slot"><img src="docs/media/gorge-slot.webp" width="49%" alt="The dry floor of a winding slot canyon in red sandstone"></a>
+</p>
+
+Drag to look around. Scroll, press **W** or **S**, or use the **Walk** slider. **Next stop** jumps between viewpoints. The play button starts a guided walk. Choose **Before** to restore the intact ledge and **After** to release the block. Press **After** again to replay it. Try the [wedged stone](https://maxliebscher.github.io/GeoloJS/?view=gorge&walk=25) or the [weathering hollows](https://maxliebscher.github.io/GeoloJS/?view=gorge&walk=83).
+
+The [gorge generator](docs/guide.md#gorges-and-rockfall) follows a line of metre-scale station cuts. It returns closed rock bodies, an open bed, contact points and the matching faces of each fall. Stream sections independently and mix detail levels at a shared cut. **Download 3D** includes the closed walls, debris, channel and station plan.
+
+### Landforms
+
+<p>
+  <a href="https://maxliebscher.github.io/GeoloJS/?kind=landform&amp;variant=fold"><img src="docs/media/landform-fold.webp" width="100%" alt="Pale sandstone layers bending around a fold and continuing into the next trough"></a>
+</p>
+
+Follow the pale band through the [folded beds](https://maxliebscher.github.io/GeoloJS/?kind=landform&variant=fold). The stone keeps its original bedding coordinates as the layers bend. In [honeycomb sandstone](https://maxliebscher.github.io/GeoloJS/?kind=landform&variant=tafoni), erosion joins neighbouring cavities beneath a harder roof.
+
+<p>
+  <a href="https://maxliebscher.github.io/GeoloJS/?kind=landform&amp;variant=tafoni"><img src="docs/media/landform-tafoni.webp" width="49%" alt="Clusters of cavities in orange sandstone"></a>
+  <a href="https://maxliebscher.github.io/GeoloJS/?kind=landform&amp;variant=graniteTor"><img src="docs/media/landform-graniteTor.webp" width="49%" alt="Rounded joint blocks in a granite tor"></a>
+  <a href="https://maxliebscher.github.io/GeoloJS/?kind=landform&amp;variant=talus"><img src="docs/media/landform-talus.webp" width="49%" alt="A scree fan below a limestone headwall"></a>
+  <a href="https://maxliebscher.github.io/GeoloJS/?kind=landform&amp;variant=pavement"><img src="docs/media/landform-pavement.webp" width="49%" alt="Solution fissures across a limestone pavement"></a>
+  <a href="https://maxliebscher.github.io/GeoloJS/?kind=landform&amp;variant=mesa"><img src="docs/media/landform-mesa.webp" width="49%" alt="Flat caprock and a fluted debris skirt on a desert mesa"></a>
+  <a href="https://maxliebscher.github.io/GeoloJS/?kind=landform&amp;variant=seaStack"><img src="docs/media/landform-seaStack.webp" width="49%" alt="A sea stack and a chain of low rocks at the waterline"></a>
+</p>
+
+Select **Landforms** again to move through all seven examples. Try changing **Debris** on the scree fan and **Waves** on the sea stack. All three detail levels share a summit. The [guide](docs/guide.md#landforms) shows the placement and collision data.
 
 ### Natural arches
 
@@ -179,10 +214,10 @@ The [guide](docs/guide.md) covers every option, from process values and fracture
 
 Use Node.js 24 and run `npm ci` followed by `npm run dev`. Open [the local demo](http://127.0.0.1:8796/). Drag to rotate and scroll or pinch to zoom. **Reset** recenters the camera and **Tour** starts a short camera move. The example pauses when idle and caps motion at 60 fps. Use `?gl` to force WebGL 2, `?raw` for rock vertex colors or `?synthetic` to omit both optional scans. Start on a [shelf](https://maxliebscher.github.io/GeoloJS/?form=shelf), [cut pillar](https://maxliebscher.github.io/GeoloJS/?form=pillar&view=cut), [specimen group](https://maxliebscher.github.io/GeoloJS/?view=stones) or [measured field edge](https://maxliebscher.github.io/GeoloJS/?view=field). The parameters `rock`, `seed`, `lod` and `slope` also accept the values used by the example.
 
-To install your own build, run `npm pack` here, then install the resulting tarball in the consuming project with `npm install /path/to/geolojs-0.8.0.tgz`. Install `three@0.185.0` for the adapters. The core imports no renderer and has no clock, camera, editor, network requests or animation loop.
+To install your own build, run `npm pack` here, then install the resulting tarball in the consuming project with `npm install /path/to/geolojs-0.9.0.tgz`. Install `three@0.185.0` for the adapters. The core imports no renderer and has no clock, camera, editor, network requests or animation loop.
 
-The trailer renders from the same demo with `npm run film`. It needs ffmpeg.
+Run `npm run film` to render the original 31-second launch trailer from the demo. It needs ffmpeg.
 
 ## Sources and license
 
-The forms are procedural interpretations. No survey, scan or photograph of the named places is used. [THIRD_PARTY.md](THIRD_PARTY.md) lists the papers behind them and the optional surface maps in the demo. GeoloJS is [MIT licensed](LICENSE).
+The forms are procedural interpretations. Field references guide their shapes. The package contains no private survey data, photographs or scan meshes. [THIRD_PARTY.md](THIRD_PARTY.md) lists the papers behind them and the optional surface maps in the demo. GeoloJS is [MIT licensed](LICENSE).

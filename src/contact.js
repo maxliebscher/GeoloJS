@@ -11,6 +11,37 @@ export function heightAt(grid,x,z) {
     H[a+1]*(s+t-1)+L[a+1]*(1-t)+H[a]*(1-s)
 }
 
+// Coordinates are rotated so Y points across a cleft. At each projected
+// intersection the constraint is wallY vs. shift + width * stoneY. Solving
+// the two active constraints seats the stone on both walls, including cases
+// where the contact lies strictly inside an edge of each triangle.
+export function fitAcross(left,right,stone) {
+  const constraints=up=>{
+    const list=[]
+    overlap(faces(stone,null),triangleIndex(faces(up?left:right,null)),(x,z,h,y)=>list.push({x,z,h,y}))
+    if(!list.length)throw RangeError('Chock has no opposing wall')
+    return list
+  }
+  const lower=constraints(true),upper=constraints(false)
+  const limit=(points,scale,sign)=>{
+    let best=-Infinity,active
+    for(const p of points){
+      const offset=sign*(p.h-p.y*scale)
+      if(offset>best){best=offset;active=p}
+    }
+    return active
+  }
+  let scale=1
+  for(let i=0;i<24;i++){
+    const a=limit(lower,scale,1),b=limit(upper,scale,-1)
+    const gap=b.h-a.h-scale*(b.y-a.y)
+    if(Math.abs(gap)<1e-7&&scale>0)return {scale,shift:a.h-scale*a.y,left:a,right:b}
+    scale=(b.h-a.h)/(b.y-a.y)
+    if(!(scale>0&&Number.isFinite(scale)))break
+  }
+  throw RangeError('No room for a chock at this height')
+}
+
 // An indexed Y-up surface keeps the host's own triangles. It must have one
 // height per XZ position. Points outside it or in a hole return NaN.
 export const isPatch=grid=>!!grid?.indices
@@ -137,7 +168,7 @@ function faces({positions:p,indices:i},up) {
     const a=3*i[f],b=3*i[f+1],c=3*i[f+2]
     const ax=p[a],ay=p[a+1],az=p[a+2],bx=p[b],by=p[b+1],bz=p[b+2],cx=p[c],cy=p[c+1],cz=p[c+2]
     const positive=((bz-az)*(cx-ax)-(bx-ax)*(cz-az))>0
-    if(positive===up) result.push(triangle(ax,ay,az,bx,by,bz,cx,cy,cz))
+    if(up===null||positive===up) result.push(triangle(ax,ay,az,bx,by,bz,cx,cy,cz))
   }
   return result
 }
@@ -421,7 +452,11 @@ export function fixedSurface(geometry,spec,grid) {
   // The spanning plan is still useful for broad-phase queries. Only the
   // two roots of an arch should stamp the ground beneath it. Split by
   // pre-placement coordinates so yaw cannot merge the two contacts.
-  const feet=geometry.collisionBands?[[],[]]:null
+  // Multi-part landforms can enclose clear ground between the outcrop,
+  // fan and outer stacks. Keep one contact hull per grounded part.
+  const parts=geometry.kind==='landform'?geometry.parts:null
+  const feet=geometry.collisionBands?[[],[]]:parts?parts.map(()=>[]):null
+  let part=0
   for(let j=0;j<p.length;j+=3) {
     for(let k=0;k<3;k++){
       min[k]=Math.min(min[k],p[j+k])
@@ -443,13 +478,16 @@ export function fixedSurface(geometry,spec,grid) {
       else l=t
     }
     const x=sample(0,h),z=sample(2,h)
-    if(feet)feet[geometry.rockPositions[3*a]<0?0:1].push([x,z])
+    if(parts){
+      while(part+1<parts.length&&parts[part+1].start<=k)part++
+      feet[part].push([x,z])
+    }else if(feet)feet[geometry.rockPositions[3*a]<0?0:1].push([x,z])
     if(sectors.has(key))continue
     sectors.add(key)
     supports.push({base:null,x,y:sample(1,h),z})
   }
   const footprint=hull(points)
-  const contact=feet?{contactFootprints:feet.map(hull).filter(poly=>poly.length>=3)}:{}
+  const contact=feet?{contactFootprints:feet.filter(points=>points.length>=3).map(hull).filter(poly=>poly.length>=3)}:{}
   return {...contact,...(isPatch(grid)?{coverage:patchCoverage(grid,footprint)}:{}),id:spec.id,footprint,supports,collision:{min,max},bottom:min[1],top:max[1],
     growth:growthFaces(p,indices,grid),
     ...(spec.mask?{mask:{footprint,...contact,depth:spec.embed??.1,apron:spec.apron??.35}}:{})}

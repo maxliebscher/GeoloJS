@@ -19,29 +19,16 @@ export {slateFace} from './slate.js'
 export {laminaData} from './laminae.js'
 export {sandstonePores} from './sandstone-pores.js'
 export {visibleIndices} from './buried.js'
-export * from './contact.js'
+export {heightAt,isPatch,checkPatch,hull,sampleMask,settle,fixedSurface} from './contact.js'
 export * from './plan.js'
 export {auditMesh} from './landscaping-field.js'
 export {createHeightfieldKernelAdapter} from './felden-kernels.js'
 const tiers=['near','mid','far']
 
-export function batch(parts) {
-  let n=0,m=0
-  for(const p of parts) {n+=p.positions.length;m+=p.indices.length}
-  const out={positions:new Float32Array(n),colors:new Float32Array(n),normals:new Float32Array(n),
-    indices:n/3>65535?new Uint32Array(m):new Uint16Array(m),ranges:[]}
-  if(parts.some(p=>p.rockPositions))out.rockPositions=new Float32Array(n)
-  let v=0,f=0
-  for(const p of parts) {
-    for(const k of ['positions','normals','colors']) out[k].set(p[k],v)
-    if(out.rockPositions)out.rockPositions.set(p.rockPositions??p.positions,v)
-    for(let j=0;j<p.indices.length;j++) out.indices[f+j]=p.indices[j]+v/3
-    out.ranges.push({id:p.id,material:p.material,start:f,count:p.indices.length,vertex:v/3,vertices:p.positions.length/3})
-    v+=p.positions.length
-    f+=p.indices.length
-  }
-  return out
-}
+import {batch} from './batch.js'
+export {batch}
+export {gorge} from './gorge.js'
+export {gorgeMorph,gorgeAnchors} from './gorge-morph.js'
 
 export function compile(input={}) {
   const {lod='near',seed=42,rock='sandstone',terrain,pieces=[],exclude=[],cellSize=Infinity,
@@ -223,6 +210,8 @@ export class Corridor {
   batches=new Map()
   signatures=new Map()
   update(input) {
+    const revision=input?.revision===undefined?0:input.revision
+    if(!Number.isSafeInteger(revision))throw RangeError('revision must be a safe integer')
     const plans=new Map(this.plans)
     const {changed,removed}=planSections(input,plans)
     const affected=new Set(changed)
@@ -233,10 +222,14 @@ export class Corridor {
       const {id}=section,terrain=section.terrain??input.terrain
       const signature=JSON.stringify([input.lod,input.cellSize,input.metresPerPixel,input.occlusion,input.joints,input.water,localSamples(section,terrain)])
       signatures.set(id,signature)
-      if(!affected.has(id)&&this.signatures.get(id)===signature) continue
+      if(!affected.has(id)&&this.signatures.get(id)===signature) {
+        const previous=this.batches.get(id)
+        if(previous.revision!==revision)staged.set(id,{...previous,revision})
+        continue
+      }
       if(!affected.has(id))changed.push(id)
       const linings=section.lining?[{...section.lining,id:id+'/lining',rock:section.rock??input.rock}]:[]
-      staged.set(id,compile({...input,terrain,sections:[],pieces:plans.get(id).pieces,cliff:null,linings}))
+      staged.set(id,compile({...input,terrain,sections:[],pieces:plans.get(id).pieces,formations:[],cliff:null,linings}))
     }
     // Publish only after every replacement compiled successfully.
     this.plans=plans

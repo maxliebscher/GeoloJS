@@ -19,10 +19,15 @@
       </button>
       <button id="end-highlights" title="Stop the highlights" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="1"/></svg>Stop</button>
       <button id="next" aria-label="Next example" aria-keyshortcuts="ArrowRight"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
+      <button id="random" title="Random scene and seed (R) · Go Back to return" aria-label="Random scene" aria-keyshortcuts="R">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><path stroke-width="3" d="M8 8h.01M16 8h.01M12 12h.01M8 16h.01M16 16h.01"/></svg>
+        <span>Random</span>
+      </button>
       <span class="sr-only" aria-live="polite" id="browse-status"></span>
     </div>
     <nav aria-label="Scenes">
       <button data-view="cabinet" aria-pressed="true" title="Explore columns, boulders and towers shaped by cooling or erosion"><span class="long">Formations</span><span class="short">Forms</span></button>
+      <button data-view="gorge" aria-pressed="false" title="Walk a gorge and compare the wall before and after a rockfall"><span class="long">Gorges</span><span class="short">Gorge</span></button>
       <button data-view="bank" aria-pressed="false" title="Reshape a river bank or cutting along a line"><span class="long">Banks &amp; cuts</span><span class="short">Banks</span></button>
       <button data-view="soil" aria-pressed="false" title="Explore soil layers and roots"><span class="long">Soil profiles</span><span class="short">Soil</span></button>
       <button data-view="outcrop" aria-pressed="false" title="Follow the same rock from a cliff to the stream below"><span class="long">Cliff & creek</span><span class="short">Cliff</span></button>
@@ -32,7 +37,7 @@
     </nav>
   </div>
   <div class="quality">
-    <button id="seed" aria-label="New variation"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h2c5 0 8 12 13 12h3m-3-3 3 3-3 3M3 18h2c2 0 3-1.6 4.5-3.7M14.5 9.7C16 7.6 17 6 19 6h2m-3-3 3 3-3 3"/></svg><span>New<span class="more"> variation</span></span><output id="number"></output></button>
+    <button id="seed" aria-label="New variation of this scene"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11a9 9 0 0 1 15-6l3 3m0-5v5h-5m5 5a9 9 0 0 1-15 6l-3-3m0 5v-5h5"/></svg><span>Vary<span class="more"> scene</span></span><output id="number"></output></button>
     <select id="lod" aria-label="Detail level" title="Change the amount of geometry without moving the camera"><option value="near">High detail</option><option value="mid">Mid detail</option><option value="far">Low detail</option></select>
   </div>
   <div class="actions">
@@ -49,6 +54,7 @@
     <div id="kinds" class="palette" role="group" aria-label="Formation type">
       <button data-kind="basalt" aria-pressed="true" title="Lava cools into columns and steps"><i></i><span class="long">Basalt columns</span><span class="short">Columns</span></button>
       <button data-kind="arch" aria-pressed="false" title="Walk beneath a rock gate, desert arch or sea arch"><i></i><span class="long">Natural arches</span><span class="short">Arches</span></button>
+      <button data-kind="landform" aria-pressed="false" title="Explore honeycomb sandstone, folded beds, granite tors, scree, limestone, mesas and sea stacks"><i></i><span class="long">Landforms</span><span class="short">Landforms</span></button>
       <button data-kind="concretion" aria-pressed="false" title="Concretions grow into rounded boulders and can split open"><i></i><span class="long">Round boulders</span><span class="short">Boulders</span></button>
       <button data-kind="hoodoo" aria-pressed="false" title="Wind and rain carve towers called hoodoos"><i></i><span class="long">Rock towers</span><span class="short">Towers</span></button>
       <button data-kind="tsingy" aria-pressed="false" title="Rain carves limestone into sharp ridges called tsingy"><i></i><span class="long">Stone blades</span><span class="short">Blades</span></button>
@@ -60,6 +66,11 @@
       <button data-rock="gohrisch" aria-pressed="false" title="Dark sandstone from the Elbe valley. Select to restore its natural surface."><i></i>Gohrisch</button>
       <button data-rock="limestone" aria-pressed="false" title="Pale limestone with blocky fractures. Select to restore its natural surface."><i></i>Limestone</button>
       <button data-rock="granite" aria-pressed="false" title="Granite with rounded blocks. Select to restore its natural surface."><i></i>Granite</button>
+    </div>
+    <div id="gorges" class="palette" role="group" aria-label="Gorge landscape" hidden>
+      <button data-gorge="saxony" title="Dark Elbe sandstone with a forest stream">Saxon gorge</button>
+      <button data-gorge="alpine" title="An Alpine river in tilted limestone">Alpine narrows</button>
+      <button data-gorge="slot" title="A winding slot canyon in bedded red sandstone">Dry slot</button>
     </div>
     <div id="landforms" class="palette" role="group" aria-label="Bank type" hidden>
       <button data-bank="loess" aria-pressed="true"><i></i>River bluff</button>
@@ -74,6 +85,14 @@
       <button data-preset="forestBrownEarth" aria-pressed="false"><i></i>Forest<span class="more"> brown earth</span></button>
     </div>
     <div class="parameters">
+      <div id="collapse" role="group" aria-label="Rockfall" hidden><b>Rockfall</b>
+        <button data-collapse="intact" title="Return the fallen blocks to their source">Before</button>
+        <button data-collapse="fallen" title="Play the rockfall. Select again to replay it.">After<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></svg></button>
+      </div>
+      <div id="walk" hidden>
+        <label><b>Walk</b><input id="distance" aria-label="Distance along gorge" type="range" min="0" max="100" step=".1" value="0"></label>
+        <button id="gorge-stop"><span>Next<span> stop</span></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
+      </div>
       <label id="wear" hidden><b>Erosion</b><input id="erosion" type="range" min="0" max="100" step="1" value="74"></label>
       <label id="level" hidden><b>Water</b><input id="water" aria-label="Water level" type="range" min="0" max="100" step="1" value="50"></label>
       <button id="shape-line" aria-pressed="false" hidden title="Show points you can drag to change the bend and the height"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 17C9 4 14 20 19 7"/><circle cx="4" cy="19" r="2"/><circle cx="20" cy="5" r="2"/></svg><span>Edit line</span></button>
@@ -115,8 +134,9 @@
       <p id="tip"></p>
       <dl>
         <dt>Browse</dt><dd>Press ← or →, swipe over Browse or open the gallery. Scroll on a menu to change one setting.</dd>
-        <dt>Rotate</dt><dd>Drag the rock.</dd>
-        <dt>Zoom</dt><dd>Scroll or pinch.</dd>
+        <dt>Random</dt><dd>Press R to try a different scene. Choose Vary to keep this scene and change its seed.</dd>
+        <dt id="drag-label">Rotate</dt><dd id="drag-tip">Drag the rock.</dd>
+        <dt id="scroll-label">Zoom</dt><dd id="scroll-tip">Scroll or pinch.</dd>
         <dt>Camera</dt><dd><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.5"/><path d="M2 12h5m10 0h5M12 2v5m0 10v5"/></svg> Reset view <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4l13 8-13 8z"/></svg> Play tour</dd>
         <dt>Undo</dt><dd>Go back in your browser.</dd>
         <dt>Detail</dt><dd id="detail-tip"></dd>

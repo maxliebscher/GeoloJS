@@ -543,3 +543,119 @@ export function stoneMaterial(rock,{
   }
   return mat
 }
+
+// A gorge uses the shared bedding on the source rock and the wet edge in
+// the present world. The two coincide everywhere except on a fallen block.
+// All fields are optional, repeat-wrapped and supplied by the host.
+export function gorgeMaterial(rock,{map,normalRoughness,weather,fractures,pores,faceScan=false,waterDistance=false,debug}={}) {
+  if(!['gohrisch','limestone','sandstone'].includes(rock))throw RangeError('Invalid gorge material')
+  const mat=new MeshStandardNodeMaterial()
+  const elbe=rock==='gohrisch',dry=rock==='sandstone'
+  const mask=attribute('gorgeMask','vec4'),age=attribute('rockExposure','float')
+  const p=attribute('rockPosition','vec3'),n=normalWorldGeometry.normalize()
+  const local=frame(p),world=frame(positionWorld)
+  const front=rotate(n,world,local)
+  const sharp=front.abs().pow(3.2),w=sharp.div(sharp.dot(vec3(1)).max(.0001))
+  const blend=(a,b,c)=>a.mul(w.x).add(b.mul(w.y)).add(c.mul(w.z))
+  const layer=p.y.sub(p.x.mul(elbe?.045:dry?.085:.44)).add(p.z.mul(elbe?.023:dry?.04:.23))
+  const bend=p.z.mul(.17).add(p.x.mul(.16)).sin().mul(1.15)
+  const bed=elbe||dry?layer:layer.add(bend)
+  const s=p.x.mul(.59).sub(p.z.mul(.81)),r=p.x.mul(.81).add(p.z.mul(.59))
+  const plane=vec2(s.add(r.mul(.28)),bed.add(r.mul(.31)))
+  const large=weather?texture(weather,vec2(s.add(r.mul(.43)),p.y.add(r.mul(.34))).mul(vec2(.245,.144))):vec4(.5)
+  const grain=weather?texture(weather,plane.mul(vec2(1.76,2.52))):vec4(.5)
+  const sand=weather?texture(weather,vec2(r.sub(s.mul(.46)),bed.sub(s.mul(.24))).mul(5.83)
+    .add(large.rg.mul(1.37)).add(grain.rg.mul(.72))):vec4(.5)
+  const variation=large.r.mul(.46).add(grain.g.mul(.34)).add(sand.b.mul(.2))
+  const tone=variation.sub(.5)
+  const drift=large.g.sub(.5).mul(.17).add(grain.r.sub(.5).mul(.054))
+  const q=p.add(vec3(drift,drift.mul(.35),drift.mul(.81)))
+  const sample=(tex,k)=>[q.zy,q.xz,q.xy].map(v=>texture(tex,v.mul(k)))
+  const slope=([a,b,c])=>blend(vec3(0,a.g,a.r),vec3(b.r,0,b.g),vec3(c.r,c.g,0))
+  const gradient=values=>slope(values.map(v=>v.rg.mul(2).sub(1)))
+  const ao=attribute('visibility','float')
+  const patina=age.mul(1.19).min(1)
+  const seam=mask.b.mul(patina)
+  let color=attribute('color','vec3'),detail=vec3(0),rough=float(.9),crack=seam
+  if(map){
+    const scan=blend(...sample(map,faceScan?.443:.94)).rgb
+    const light=faceScan?scan.r.mul(6.12).add(.346):scan.g.mul(1.86).add(.27)
+    color=color.mul(light.clamp(.29,1.93))
+  }
+  if(normalRoughness) {
+    const normals=sample(normalRoughness,faceScan?.443:.94)
+    detail=gradient(normals).mul(elbe?.89:dry?.63:.93)
+    rough=blend(...normals).b.mul(.34).add(.548)
+  }
+  const strata=bed.add(drift).add(layer.mul(1.34).cos().mul(.07))
+  // Very thin laminae fade out at grazing incidence rather than sparkling.
+  const footprint=dFdx(strata).abs().add(dFdy(strata).abs())
+  const bands=strata.mul(dry?105:67).add(grain.b.mul(2.36)).sin()
+    .mul(smoothstep(.008,.048,footprint).oneMinus())
+  const joints=smoothstep(.23,.71,seam.add(tone.mul(.72))).mul(patina)
+  const stain=smoothstep(.36,.74,large.g.mul(.6).add(grain.g.mul(.4)).add(mask.g.mul(.18)))
+  let moss=float(0)
+  if(elbe){
+    const roof=smoothstep(.09,.68,front.y.negate())
+    const rind=smoothstep(.416,.7,mask.g.mul(.33).add(large.r.mul(.45)).add(grain.r.mul(.22))
+      .add(sand.g.mul(.12)).add(roof.mul(.18))).mul(patina)
+    const ash=smoothstep(.176,.279,color.g.add(tone.mul(.26)).add(front.y.mul(.042)))
+    color=color.mul(mix(vec3(1.21,1.155,1.035),vec3(.32,.357,.393),rind))
+    color=color.add(vec3(.113,.128,.132).mul(ash).mul(rind.oneMinus()))
+    color=mix(color,color.mul(vec3(1.49,.846,.514)),joints.mul(stain))
+    if(pores){
+      const holes=sample(pores,1.33)
+      const poreField=blend(...holes)
+      const pit=smoothstep(.125,.438,poreField.b).oneMinus()
+      const amount=smoothstep(.15,.64,stain.add(joints.mul(.34))).mul(patina)
+      const crust=smoothstep(.29,.64,large.g.mul(.47).add(grain.r.mul(.53)).add(pit.mul(.22)))
+      const spall=poreField.a.mul(crust).mul(amount)
+      const broken=smoothstep(.596,.748,grain.r.mul(.36).add(sand.r.mul(.37)).add(large.g.mul(.27)).add(tone.mul(.19)).add(joints.mul(.12))).mul(patina)
+      const shelter=smoothstep(.27,.93,ao).oneMinus()
+      const bleach=broken.mul(shelter.mul(.62).add(.45))
+      const face=mix(vec3(.28,.26,.23),vec3(.31,.211,.116),seam)
+      color=mix(color,face.mul(variation.add(.359)),bleach.mul(.33))
+      color=color.mul(poreField.b.sub(.51).mul(amount).mul(1.3).add(1))
+        .mul(pit.mul(amount).mul(-.49).add(1)).add(vec3(.13,.105,.071).mul(spall))
+      detail=detail.add(gradient(holes).mul(amount).mul(1.51))
+    }
+  }else if(dry){
+    const bleach=strata.mul(8.82).add(s.mul(.53)).sin().mul(.26).add(variation)
+    color=mix(color,color.mul(vec3(1.09,1.63,2.04)),smoothstep(.59,.83,bleach))
+    color=color.mul(mix(vec3(.94,1.03,1.14),vec3(.73,.61,.62),joints))
+  }else{
+    const vein=smoothstep(.966,.998,strata.mul(12.45).add(r.mul(1.43)).sin())
+      .mul(smoothstep(.027,.096,footprint).oneMinus()).mul(stain)
+    color=color.mul(mix(vec3(.94,.99,1.05),vec3(.48,.53,.58),joints)).add(vein.mul(.091))
+  }
+  color=color.mul(tone.mul(1.42).add(bands.mul(dry?.142:.058)).add(1).max(.2))
+  detail=detail.add(vec3(sand.gr.sub(.5),grain.b.sub(.5)).mul(.27)).add(vec3(0,1,0).mul(bands.mul(dry?.15:.057)))
+  if(fractures) {
+    const strength=seam.mul(.65).add(variation.mul(1.26)).add(.16).min(1)
+    const part=fractureRelief(fractures,vec3(q.x,bed.add(drift),q.z),w,strength,elbe?.045:dry?.085:.44)
+    color=color.mul(part.tint)
+    detail=detail.add(part.normal.mul(1.37))
+    crack=part.core.max(seam)
+  }
+  let wet=float(0)
+  if(!dry) {
+    const damp=mask.g.mul(stain.mul(.64).add(.16)).mul(patina)
+    wet=waterDistance?smoothstep(.016,.229,attribute('waterDistance','float').add(tone.mul(.148))).oneMinus().max(damp):damp
+    const soil=mask.a.mul(.74).add(mask.r.mul(.32)).add(n.y.mul(.29))
+    moss=smoothstep(.54,.779,soil.add(grain.g.mul(.24)).add(sand.g.mul(.17)).add(tone.mul(.78)))
+      .mul(wet.oneMinus()).mul(patina).mul(elbe?.88:.51)
+    const green=mix(vec3(.021,.036,.014),vec3(.088,.108,.031),smoothstep(.29,.65,variation))
+    color=mix(color,green.mul(grain.b.mul(1.46).add(.36)),moss)
+    color=color.mul(wet.mul(-.39).add(1))
+    rough=mix(rough,float(.266),wet)
+  }
+  const perturb=rotate(detail,local,world)
+  const tangent=perturb.sub(n.mul(perturb.dot(n)))
+  mat.normalNode=cameraViewMatrix.transformDirection(n.add(tangent.mul(moss.mul(-.46).add(1))).normalize())
+  mat.colorNode=color.mul(ao.mul(.59).add(.46))
+  mat.aoNode=ao.mul(.79).add(.21)
+  mat.roughnessNode=rough.add(moss.mul(.24)).clamp(.19,1)
+  const channel={moisture:wet,moss,accessibility:ao,grain:variation,joints:crack,roughness:rough}
+  if(Object.hasOwn(channel,debug))mat.outputNode=vec4(vec3(channel[debug]),1)
+  return mat
+}

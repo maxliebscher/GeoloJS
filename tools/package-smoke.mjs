@@ -22,12 +22,19 @@ try {
     if(specifier==='three'||specifier.startsWith('three/'))throw Error('Renderer dependency in core')
     return next(specifier,context)
   }})
-  const {compile,growthSites,fractureData}=await import(pathToFileURL(join(base,metadata.main)))
+  const {compile,growthSites,fractureData,gorge,gorgeAnchors}=await import(pathToFileURL(join(base,metadata.main)))
   assert.equal(compile({pieces:[{id:'sample'}]}).metrics.triangles,320)
   const arch=compile({lod:'far',formations:[{kind:'arch',form:'gate',id:'portal'}]})
   assert.equal(arch.objects[0].colliders.length,16)
   assert.ok(growthSites(arch.cells[0],{spacing:.4}).length>0)
   assert.equal(fractureData(128).length,128*128*4)
+  const section=gorge({lod:'far',stations:[
+    {id:'in',center:[0,0,6],width:6,left:8,right:7,fall:'left',chock:true},
+    {id:'out',center:[0,0,0],width:6,left:8,right:7}
+  ]}).sections[0]
+  assert.ok(section.fracture.pairs.length>0)
+  assert.ok(gorgeAnchors(section).length>0)
+  assert.equal(section.placements.find(p=>p.id==='chock').supports.length,2)
   hooks.deregister()
   console.log('PASS',pkg.filename,pkg.size,'packed bytes,',pkg.files.length,'files, standalone CPU import')
 } finally {

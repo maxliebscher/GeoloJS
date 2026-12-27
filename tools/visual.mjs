@@ -30,7 +30,7 @@ async function run(mode){
     if(['warning','error'].includes(m.type()))console.log(m.type(),m.text().slice(0,650))
     if(m.type()==='error'&&!m.text().includes('WebGL Device Lost'))errors.push(m.text())
   })
-  const gpu=mode==='gpu'||mode==='cabinet'||mode==='explore'
+  const gpu=mode==='gpu'||mode==='cabinet'||mode==='explore'||mode==='gorge'
   let resume
   if(mode==='cabinet'){
     const gate=new Promise(resolve=>{resume=resolve})
@@ -40,7 +40,7 @@ async function run(mode){
     },{times:1})
   }
   const arch=mode.startsWith('arch-')?mode.slice(5):null
-  const startView=arch?'&kind=arch&variant='+arch:mode.startsWith('cabinet')||mode.startsWith('explore')?'':['bank','motion','portrait'].includes(mode)?'&view=field':mode==='section'?'&view=cut':
+  const startView=mode.startsWith('gorge')?'&view=gorge':arch?'&kind=arch&variant='+arch:mode.startsWith('cabinet')||mode.startsWith('explore')?'':['bank','motion','portrait'].includes(mode)?'&view=field':mode==='section'?'&view=cut':
     mode==='gohrisch'?'&rock=gohrisch':'&view=outcrop'
   await page.goto(url+'?qa&'+(gpu?'':'gl')+(mode==='raw'?'&raw':'')+(mode==='closed-motion'?'&closed':'')+startView)
   if(resume){
@@ -127,7 +127,99 @@ async function run(mode){
     await ready()
     assert.equal(errors.length,0)
   }
-  if(mode.startsWith('explore')){
+  if(mode.startsWith('gorge')){
+    const position=()=>page.evaluate(()=>study.camera.position.toArray())
+    const before=await position()
+    // Reverse the trip during a blend. Pause just the viewer's interpolation
+    // clock so the worker can finish without a frame-rate-dependent race.
+    await page.evaluate(async()=>{
+      const group=study.scene.children.at(-1),d=group.userData,tick=d.animate
+      const model=()=>group.getObjectByName('reach-1')
+      const points=()=>model().geometry.getAttribute('position').array
+      const jump=async pct=>{
+        const old=d.changed,start=performance.now()
+        d.walk(pct,0,0,study.camera.position.clone(),study.controls.target.clone())
+        while(d.changed===old){
+          if(performance.now()-start>12000)throw Error('Missing gorge refinement')
+          await new Promise(resolve=>setTimeout(resolve,16))
+        }
+      }
+      d.animate=()=>false
+      try{
+        const near=points().slice()
+        await jump(40)
+        tick(0);tick(215)
+        const partial=points().slice()
+        if(!partial.some((v,i)=>Math.abs(v-near[i])>.001))throw Error('Expected an intermediate wall')
+        await jump(0)
+        const back=points()
+        if(back.length!==partial.length||partial.some((v,i)=>Math.abs(v-back[i])>1e-6))throw Error('A reversed tier change jumped')
+        tick(240);tick(770)
+        const final=points()
+        if(model().userData.stable||!near.every((v,i)=>v===final[i]))throw Error('Tier change left stale geometry')
+      }finally{d.animate=tick}
+    })
+    await page.click('[data-collapse=intact]');await ready()
+    assert.deepEqual(await position(),before)
+    const details=()=>page.evaluate(()=>{
+      const group=study.scene.children.at(-1)
+      return {fall:group.children.filter(c=>c.userData.ranges?.some(r=>r.id==='fall')).length,
+        changed:group.userData.changed,walk:study.state.walk}
+    })
+    assert.equal((await details()).fall,0)
+    await page.click('[data-collapse=fallen]');await ready()
+    assert.equal((await details()).fall,2)
+    assert.deepEqual((await details()).changed,['reach-1','reach-5'])
+    assert.deepEqual(await position(),before)
+    await page.evaluate(()=>{
+      const group=study.scene.children.at(-1),d=group.userData
+      document.querySelector('#move[aria-pressed=true]')?.click()
+      for(const model of group.children)if(model.userData.ranges?.some(r=>r.id==='fall')){
+        const block=model.userData.ranges.find(r=>r.id==='fall'),stable=model.geometry
+        d.release(0)
+        const p=model.geometry.getAttribute('position').array,q=stable.getAttribute('rockPosition').array
+        for(let i=3*block.vertex;i<3*(block.vertex+block.vertices);i++){
+          if(Math.abs(p[i]-q[i])>1e-4)throw Error('Replay starts off the wall')
+        }
+        d.release(.69)
+        if(model.userData.stable!==stable)throw Error('Replay mutated the export source')
+        d.release(1)
+        if(model.geometry!==stable||model.userData.stable)throw Error('Replay did not restore the seated pose')
+      }
+    })
+    await page.click('[data-collapse=fallen]')
+    const [download]=await Promise.all([page.waitForEvent('download'),page.click('#export')])
+    const bytes=await readFile(await download.path())
+    const file=JSON.parse(bytes.toString('utf8',20,20+bytes.readUInt32LE(12)))
+    assert.equal(file.meshes.length,13,'One mesh of closed rock bodies per reach plus the open bed')
+    const plan=file.nodes.find(n=>n.extras?.geolojs).extras.geolojs.gorge
+    assert.equal(plan.stations.length,13)
+    assert.equal(plan.material,'gohrisch')
+    const names=new Set(plan.stations.slice(0,-1).map(s=>s.id))
+    assert.equal(file.nodes.filter(n=>names.has(n.name)).length,names.size)
+    const closed=file.nodes.filter(n=>names.has(n.name))
+      .reduce((n,node)=>n+file.accessors[file.meshes[node.mesh].primitives[0].indices].count,0)
+    assert.equal(closed,3*Number(await page.locator('canvas').getAttribute('data-closed-triangles')))
+    await page.keyboard.press('w')
+    assert.ok((await details()).walk>0)
+    await page.click('#move')
+    await page.waitForFunction(()=>study.state.walk>2)
+    await page.click('#move')
+    assert.equal(await page.locator('#move').getAttribute('aria-pressed'),'false')
+    await page.locator('#distance').evaluate(el=>{el.value=30;el.dispatchEvent(new Event('input'))})
+    await shot(mode+'-chock')
+    assert.notDeepEqual(await position(),before)
+    await page.click('#reset')
+    assert.deepEqual(await position(),before)
+    for(const preset of ['alpine','slot']){
+      await page.click('[data-gorge='+preset+']');await shot(mode+'-'+preset)
+      assert.equal((await details()).walk,0)
+    }
+    await page.click('[data-view=cabinet]');await ready()
+    assert.ok(await page.evaluate(()=>study.controls.enabled))
+    assert.equal(errors.length,0)
+    console.log('PASS gorge walk, exact reset, rockfall edit, full solid GLB and three materials')
+  }else if(mode.startsWith('explore')){
     const state=()=>page.evaluate(()=>({...study.state}))
     await page.click('#browse')
     await page.locator('#shelves button',{hasText:'Banks'}).click()
@@ -207,7 +299,21 @@ async function run(mode){
     await page.goBack();await ready()
     assert.equal((await state()).variant,'bridge')
     assert.deepEqual(errors,[])
-    console.log('PASS gallery, water, edited bank GLB, Back, slab, soil, arch cycle and portal GLB')
+    await page.click('[data-kind=landform]');await ready()
+    assert.equal((await state()).variant,'tafoni')
+    await page.click('[data-kind=landform]');await ready()
+    const original=await state()
+    assert.equal(original.variant,'fold')
+    await page.click('#random');await ready()
+    const picked=await state()
+    assert.notEqual(picked.seed,original.seed)
+    assert.equal(picked.lod,original.lod)
+    assert.notEqual(picked.view,'cabinet')
+    await page.goBack();await ready()
+    assert.equal((await state()).variant,original.variant)
+    assert.equal((await state()).seed,original.seed)
+    assert.deepEqual(errors,[])
+    console.log('PASS gallery, water, edited bank GLB, Back, slab, soil, arches, landforms and Random')
   }else if(mode.startsWith('cabinet')) {
     const count=()=>page.locator('canvas').getAttribute('data-rock-triangles').then(Number)
     const settled=async()=>{await page.waitForFunction(()=>canvasReady(),null,{timeout:60000});await ready()}
@@ -220,7 +326,7 @@ async function run(mode){
     await page.waitForFunction(n=>+document.querySelector('canvas').dataset.rockTriangles!==n,before,{timeout:60000})
     await settled()
     assert.equal(await page.evaluate(()=>study.state.process),1)
-    for(const kind of ['concretion','hoodoo','tsingy','basalt']) {
+    for(const kind of ['concretion','hoodoo','tsingy','landform','basalt']) {
       await page.click('[data-kind='+kind+']')
       await settled()
       assert.equal(await page.evaluate(()=>study.state.kind),kind)

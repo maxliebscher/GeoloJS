@@ -3,7 +3,7 @@ import {attribute,texture,vec3,positionWorld} from 'three/tsl'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
 import {mesh} from '../src/three.js'
 import {visibleIndices} from '../src/buried.js'
-import {stoneMaterial,surfaceMaps} from '../src/webgpu.js'
+import {stoneMaterial,surfaceMaps,gorgeMaterial} from '../src/webgpu.js'
 import {GeologyWorker,RefinementWorker} from '../src/client.js'
 import {planLandscaping} from '../src/landscaping-planner.js'
 import {makePlan,setting} from './world.js'
@@ -19,11 +19,15 @@ import {banks,bankPlan,bankWorker,hasTrees} from './banks.js'
 import {lineEditor} from './bank-editor.js'
 import {bankStage} from './bank-stage.js'
 import {profiles,profileWorker,profileStage} from './profiles.js'
+import {gorges} from './gorges.js'
+import {duration as fallDuration} from './rockfall.js'
+import {gorgeWorker,prepareGorge,gorgeStage,gorgeLighting,walkControls} from './gorge-stage.js'
 import {readStudy,studyURL} from './study-url.js'
 
 const $=q=>document.querySelector(q),params=new URLSearchParams(location.search)
 const state=readStudy(params)
 const views={
+  gorge:['Gorges & rockfall',''],
   bank:['Banks & cuts',''],soil:['Soil profiles',''],
   cabinet:['Rock formations','',[0,2,12],[0,2,0]],
   outcrop:['Cliff & creek','Bedded cliff, fresh falls and river gravel',[-5.51,1.84,11.06],[-.59,1.54,1.36]],
@@ -43,7 +47,8 @@ compact.addEventListener('change',placeStats)
 placeStats()
 const separation=$('#separation')
 separation.value=state.pull
-const renderer=new T.WebGPURenderer({canvas,antialias:true,forceWebGL:params.has('gl')})
+const restoring=Number(sessionStorage.getItem('geolo:context-retries')||0)
+const renderer=new T.WebGPURenderer({canvas,antialias:true,forceWebGL:params.has('gl')||restoring>0})
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(36,1,.05,160)
 const controls=new OrbitControls(camera,canvas)
 controls.maxPolarAngle=Math.PI*.493
@@ -117,16 +122,40 @@ bindSlabDrag(canvas,camera,controls,separation,()=>section,stop)
 function invalidate() {
   if(!frame&&ready&&world)frame=requestAnimationFrame(draw)
 }
+// A driver may accept the first commands but present an empty canvas.
+// Verify the first completed view once, never during camera movement.
+let confirmed=false,emptyFrames=0
+function visibleFrame(){
+  try{
+    const tile=document.createElement('canvas')
+    tile.width=tile.height=8
+    const ctx=tile.getContext('2d',{willReadFrequently:true})
+    ctx.drawImage(canvas,0,0,8,8)
+    const p=ctx.getImageData(0,0,8,8).data
+    for(let i=0;i<p.length;i+=4)if(p[i]||p[i+1]||p[i+2])return true
+    return false
+  }catch{
+    // A browser can disallow canvas readback while rendering correctly.
+    return true
+  }
+}
 function draw(time) {
   frame=0
+  if(!ready)return
   if(time-last<1000/(motion?.highlight?30:60)-.6){invalidate();return}
   last=time
   if(motion) {
     // A queued frame can carry a timestamp earlier than the click.
     // Use the animation clock for both endpoints of the interval.
     motion.start??=time
-    const t=Math.min(1,(time-motion.start)/(motion.highlight?4960:motion.eye?20100:7600))
-    if(motion.highlight){
+    const t=Math.min(1,(time-motion.start)/(motion.duration??(motion.highlight?4960:motion.eye?20100:7600)))
+    if(motion.fall){
+      world.userData.release(t)
+      sun.shadow.needsUpdate=true
+    }else if(motion.walk){
+      const u=t-Math.sin(t*2*Math.PI)*.34/(2*Math.PI)
+      walk(motion.from+(motion.to-motion.from)*u,true)
+    }else if(motion.highlight){
       // A slow inspection, only during user-initiated highlights. The slider
       // demonstration never writes the user's position or browser history.
       const progress=t*t*(3-2*t)
@@ -144,7 +173,7 @@ function draw(time) {
       const a=.5-.5*Math.cos(t*2*Math.PI)
       camera.position.copy(motion.from).sub(controls.target).applyAxisAngle(new T.Vector3(0,1,0),a*.72).multiplyScalar(1-.48*a).add(controls.target)
     }
-    controls.update()
+    if(!motion.walk&&!motion.fall)controls.update()
     if(t>=1)stop()
     else invalidate()
   }
@@ -159,17 +188,29 @@ function draw(time) {
     const distance=camera.position.distanceTo(controls.target)
     scene.fog.near=Math.max(11.9,distance+1.6)
     scene.fog.far=Math.max(38,scene.fog.near+21)
-  }else if(scene.fog?.isFog) {
+  }else if(scene.fog?.isFog&&state.view!=='gorge') {
     const span=camera.position.distanceTo(controls.target)
     scene.fog.near=span+.54
     scene.fog.far=span+(state.view==='cut'?10:7)
   }
-  if(motion&&world?.userData.phase)world.userData.phase.value=(time-motion.start)*.001
+  if(world?.userData.animate?.(time))invalidate()
+  if(motion&&world?.userData.phase){
+    world.userData.phase.value+=(time-(motion.previous??time))*.001
+    motion.previous=time
+  }
   try{renderer.render(scene,camera)}
   catch(error){stop();fail(error);return}
   // Reveal only a rendered frame from the current revision. Do not write to
   // storage or the live region during camera motion.
   const arriving=displayed===revision&&!canvas.dataset.ready
+  if(arriving&&surfaceSettled&&!confirmed){
+    if(!visibleFrame()){
+      if(++emptyFrames<3)invalidate()
+      else restoreGraphics()
+      return
+    }
+    confirmed=true
+  }
   if(arriving&&surfaceSettled)shown()
   else if(arriving&&!changingSurface)finishing(state.view==='cabinet'?cases[state.kind].name:names[state.rock])
   if(arriving&&!changingSurface&&completed===revision&&surfaceSettled){
@@ -187,10 +228,15 @@ function setMotion(active){
   const button=$('#move')
   button.setAttribute('aria-pressed',String(active))
   const gate=state.view==='cabinet'&&state.kind==='arch'
-  button.title=active?'Stop camera tour':gate?'Travel through the arch':'Play a short camera tour'
-  button.querySelector('span').textContent=active?'Stop':'Tour'
+  button.title=active?(motion?.fall?'Finish the rockfall':'Stop camera tour'):state.view==='gorge'?'Walk along the gorge':gate?'Travel through the arch':'Play a short camera tour'
+  button.querySelector('span').textContent=active?'Stop':state.view==='gorge'?'Walk':'Tour'
 }
 function stop(){
+  if(motion?.fall){
+    world?.userData.release?.(1)
+    sun.shadow.needsUpdate=true
+    invalidate()
+  }
   if(motion?.highlight&&section&&separation.valueAsNumber!==state.pull){
     separation.value=state.pull
     refit()
@@ -198,8 +244,19 @@ function stop(){
   motion=null
   setMotion(false)
 }
+function replay(frameFall=true){
+  if(displayed!==revision||!world?.userData.release)return
+  stop()
+  if(frameFall&&state.walk>12&&(state.walk<49||state.walk>68)){
+    walk(state.walk<34?1:59,true)
+    remember()
+  }
+  motion={fall:true,duration:fallDuration}
+  setMotion(true)
+  invalidate()
+}
 function present(){
-  motion={highlight:true,from:camera.position.clone()}
+  motion=state.view==='gorge'?{highlight:true,walk:true,from:state.walk,to:Math.min(state.walk+17,100)}:{highlight:true,from:camera.position.clone()}
   invalidate()
 }
 function turnSection() {
@@ -215,6 +272,12 @@ const framing=new T.Vector3()
 function reset() {
   stop()
   const place=activeStudy()
+  if(state.view==='gorge'){
+    camera.fov=camera.aspect<.94?76:61
+    camera.updateProjectionMatrix()
+    walk(state.walk,true)
+    return
+  }
   const [,,eye,target]=['cabinet','bank','soil'].includes(state.view)?[,,place.eye,place.aim]:views[state.view]
   camera.fov=camera.aspect<1.1&&state.view==='field'?45:36
   controls.maxDistance=state.view==='field'?95:70
@@ -269,7 +332,7 @@ function reset() {
 }
 const box={}
 function resize() {
-  const portrait=camera.aspect<1.1
+  const portrait=camera.aspect<1.1,vertical=camera.aspect<.94
   const width=Math.max(1,canvas.clientWidth),height=Math.max(1,canvas.clientHeight)
   const budget=width/height<.93?1120000:2250000
   const ratio=Math.min(1.75,devicePixelRatio,Math.max(1,Math.sqrt(budget/(width*height))))
@@ -281,7 +344,8 @@ function resize() {
   renderer.setPixelRatio(ratio)
   renderer.setSize(width,height,false)
   const home=state.view==='cabinet'&&!motion&&camera.position.distanceToSquared(framing)<1e-8
-  if(world&&(home||portrait!==(camera.aspect<1.1)))reset()
+  const reframe=state.view==='gorge'?vertical!==(camera.aspect<.94):portrait!==(camera.aspect<1.1)
+  if(world&&(home||reframe))reset()
   invalidate()
 }
 const asset=name=>'./assets/rock-materials/'+name
@@ -372,11 +436,11 @@ async function material(rock) {
   const formation=sandstone&&(wild||state.view==='cut')?state.form:'wall'
   const waterline=cabinet?cases[state.kind].forms[state.variant].water??null:wild?-.09:null
   const finish=cabinet||params.has('legacy')?'':state.surface
-  const arch=cabinet&&state.kind==='arch'
-  const key=[rock,wild,waterline,cabinet,arch,occlusion,sourceCoordinates,formation,finish].join('/')
+  const arch=cabinet&&state.kind==='arch',landform=cabinet&&state.kind==='landform'
+  const key=[rock,wild,waterline,cabinet,arch,landform,occlusion,sourceCoordinates,formation,finish].join('/')
   if(!materials.has(key)) materials.set(key,(async()=>{
-    const joints=occlusion&&(!cabinet||arch)&&(formation==='wall'||rock==='gohrisch')
-    const fissures=joints&&!finish?loadField('fractures',768):null
+    const joints=occlusion&&(!cabinet||arch||landform&&['sandstone','limestone'].includes(rock))&&(formation==='wall'||rock==='gohrisch')
+    const fissures=(joints||landform)&&!finish?loadField('fractures',768):null
     if(finish){
       const [surface]=await Promise.all([loadFinish(finish),weatherReady])
       const dry=['varnish','laterite','dune'].includes(finish)
@@ -390,9 +454,9 @@ async function material(rock) {
     ])
     const erosion=normalHeight?{normalHeight,tile:rock==='gohrisch'?.72:1,strength:{granite:.65,basalt:.5,concretion:.34,badland:.62,karst:.5}[rock]??(rock==='gohrisch'?1.14:.89),
       stochastic:occlusion&&params.has('stochastic')}:null
-    const mat=stoneMaterial(rock,{strength:cabinet?{basalt:.4,karst:.35}[rock]??.55:.87,map,normalRoughness,weather,erosion,waterline,
+    const mat=stoneMaterial(rock,{strength:landform?.82:cabinet?{basalt:.4,karst:.35}[rock]??.55:.87,map,normalRoughness,weather,erosion,waterline,
       tile:scans&&sandstone?2.38:undefined,faceScan:scans&&sandstone,
-      moss:cabinet?({gohrisch:.87,sandstone:.035,limestone:.34,basalt:.52,karst:.3,concretion:.5,tufa:.4}[rock]??0):wild?(rock==='gohrisch'?.52:.94):occlusion?0:.32,debug:params.get('debug'),occlusion,sourceCoordinates,
+      moss:landform?({basalt:.65,karst:.55,granite:.77,limestone:.27}[rock]??0):cabinet?({gohrisch:.87,sandstone:.035,limestone:.34,basalt:.52,karst:.3,concretion:.5,tufa:.4}[rock]??0):wild?(rock==='gohrisch'?.52:.94):occlusion?0:.32,debug:params.get('debug'),occlusion,sourceCoordinates,
       fractures,joints,formation,laminae:rock==='sandstone'?laminae:null})
     return arch?crownMaterial(mat,weather,rock):mat
   })().catch(error=>{materials.delete(key);throw error}))
@@ -404,6 +468,7 @@ function dispose(root) {
   root.traverse(m=>{
     if(!m.isMesh)return
     m.geometry.dispose()
+    m.userData.stable?.dispose()
     if(!m.userData.shared){m.material.map?.dispose();m.material.dispose()}
   })
 }
@@ -418,12 +483,16 @@ async function legacy() {
 // Share the camera, renderer, history, demand-driven frames and lighting rig
 // across the rock gallery, the line editor and the soil study.
 function activeStudy(){
+  if(state.view==='gorge')return gorges[state.gorge]
   if(state.view==='bank')return banks[state.bank]
   if(state.view==='soil')return {...profiles[state.preset],place:'Soil profile'}
   return cases[state.kind].forms[state.variant]
 }
 function surveyControls(view){
-  const bank=view==='bank',soil=view==='soil'
+  const bank=view==='bank',soil=view==='soil',gorge=view==='gorge'
+  $('#gorges').hidden=$('#collapse').hidden=$('#walk').hidden=!gorge
+  controls.enabled=!gorge
+  $('#distance').value=state.walk
   $('#landforms').hidden=$('#wear').hidden=$('#shape-line').hidden=!bank
   $('#horizons').hidden=$('#profile-note').hidden=!soil
   $('#grove').hidden=!bank
@@ -432,7 +501,7 @@ function surveyControls(view){
   $('#restore-line').hidden=!bank||!state.edits
   $('#water').value=state.water
   $('#erosion').value=state.erosion
-  if(!bank&&!soil)return
+  if(!bank&&!soil&&!gorge)return
   $('#refit').hidden=$('#try-slab').hidden=true
   const place=activeStudy()
   $('h1').textContent=place.title??place.label
@@ -440,6 +509,45 @@ function surveyControls(view){
   $('#caption').textContent=place.note
   updateGuide()
 }
+async function canyon(token){
+  const start=performance.now(),rock=activeStudy().material
+  const key='gorge/'+rock
+  weatherReady??=loadField('weather',512).then(tile=>{weather=tile})
+  if(!materials.has(key))materials.set(key,(async()=>{
+    if(params.has('raw'))return new T.MeshStandardMaterial({vertexColors:true,roughness:.92})
+    const [[map,normalRoughness,pores],fractures]=await Promise.all([loadMaps(rock),loadField('fractures',768),weatherReady])
+    return gorgeMaterial(rock,{map,normalRoughness,pores,weather,fractures,
+      faceScan:scans&&rock!=='limestone',waterDistance:true,debug:params.get('debug')})
+  })().catch(error=>{materials.delete(key);throw error}))
+  const [ready,mat,aggregate]=await Promise.all([prepareGorge(state,token),materials.get(key),prepareAggregate(rock),graphics,weatherReady])
+  if(token!==revision||!ready)return
+  let elapsed=0
+  function report({triangles,draws,closed}){
+    canvas.dataset.rockTriangles=triangles
+    canvas.dataset.closedTriangles=closed
+    canvas.dataset.hidden=closed-triangles
+    stats.textContent=triangles.toLocaleString('en-US')+' tris · '+draws+' draws\n'+canvas.dataset.backend+' · '+elapsed+' ms'
+    sun.shadow.needsUpdate=true
+    stats.title='Rock meshes before frustum culling. Water, gravel and plants are separate. Download includes the closed backs.'
+  }
+  const opening=world?.userData.gorge?.rockfall===false&&ready.plan.rockfall&&!needsFraming
+  const next=gorgeStage(ready,{mat,aggregate,weather,camera,invalidate,report,fail,live:()=>token===revision})
+  gorgeLighting({sun,rim,skyLight,scene},ready.plan)
+  dispose(world)
+  world=next
+  scene.add(next)
+  surfaceSettled=true
+  canvas.dataset.surface='full'
+  completed=displayed=token
+  elapsed=Math.round(performance.now()-start)
+  report(next.userData)
+  if(needsFraming){reset();needsFraming=false}
+  else walk(state.walk)
+  if(opening&&!matchMedia('(prefers-reduced-motion: reduce)').matches)replay(false)
+  $('#export').disabled=false
+  invalidate()
+}
+
 async function survey(token){
   const bank=state.view==='bank',start=performance.now()
   // Keep the long-term scour level separate from the water visible now.
@@ -503,16 +611,17 @@ async function build(home=false,waitForSurface=true) {
   const {view,rock,lod,environment}=state
   worker.cancel();profileWorker.cancel()
   if(view!=='bank')bankWorker.cancel()
+  if(view!=='gorge')gorgeWorker.cancel()
   const stage=view==='outcrop'&&environment==='graybox'
   section=null
   $('#export').disabled=true
   stats.textContent=''
-  const cabinet=view==='cabinet',land=view==='bank'||view==='soil'
+  const cabinet=view==='cabinet',land=view==='bank'||view==='soil'||view==='gorge'
   document.body.dataset.scene=view
   document.body.classList.toggle('cabinet',cabinet)
   $('#kinds').hidden=$('#variant').hidden=$('#process').hidden=!cabinet
-  $('#export').hidden=!cabinet&&view!=='bank'
-  $('#export').title=view==='bank'?'Download the bank wall with vertex colors and its editable line as GLB':'Download the rock formation with vertex colors as a GLB file'
+  $('#export').hidden=!cabinet&&view!=='bank'&&view!=='gorge'
+  $('#export').title=view==='gorge'?'Download the closed gorge walls, bed, blocks and station plan as GLB':view==='bank'?'Download the bank wall with vertex colors and its editable line as GLB':'Download the rock formation with vertex colors as a GLB file'
   stats.title='Triangle count and draw calls for the rocks, renderer and scene build time'
   $('#palette').hidden=cabinet||land
   $('#finish').hidden=cabinet||land||params.has('legacy')||params.has('raw')
@@ -523,7 +632,7 @@ async function build(home=false,waitForSurface=true) {
   $('#environment').value=environment
   $('#profile').hidden=!['outcrop','cut','soil'].includes(view)||params.has('legacy')
   $('#profile').value=state.profile
-  $('.mode').hidden=!cabinet&&$('#profile').hidden&&view!=='bank'
+  $('.mode').hidden=!cabinet&&$('#profile').hidden&&view!=='bank'&&view!=='gorge'
   $('#turn').hidden=view!=='cut'
   const elbe=rock==='gohrisch'
   const forms=elbe?['wall','alcove']:rock==='sandstone'?['wall','shelf','pillar']:['wall']
@@ -538,13 +647,14 @@ async function build(home=false,waitForSurface=true) {
   surveyControls(view)
   editor.refresh()
   gallery.sync()
-  for(const key of ['view','rock','kind','bank','preset']) for(const el of document.querySelectorAll('[data-'+key+']'))
+  for(const key of ['view','rock','kind','bank','preset','gorge','collapse']) for(const el of document.querySelectorAll('[data-'+key+']'))
     el.setAttribute('aria-pressed',el.dataset[key]===state[key])
   $('#number').textContent=state.seed
-  $('#seed').title='Generate a new variation (current seed '+state.seed+')'
+  $('#seed').title='Keep this scene and generate another variation · Seed '+state.seed
   $('#seed').setAttribute('aria-label','New variation, current seed '+state.seed)
   separation.value=state.pull
   $('#lod').value=lod;$('#slope').value=state.slope
+  if(view==='gorge')return canyon(token).catch(error=>{if(token===revision)throw error})
   if(land)return survey(token).catch(error=>{if(token===revision)throw error})
   sun.shadow.normalBias=.006
   const game=['outcrop','cut'].includes(view)&&state.profile==='game'
@@ -556,7 +666,7 @@ async function build(home=false,waitForSurface=true) {
     $('#try-slab').hidden=view!=='cut'||slice||params.has('legacy')
     updateGuide()
     if(plan.cliff&&params.has('dense'))plan.cliff.targetTriangles=0
-    plan.joints=!params.has('legacy')&&!params.has('raw')&&(cabinet?state.kind==='arch':
+    plan.joints=!params.has('legacy')&&!params.has('raw')&&(cabinet?state.kind==='arch'||state.kind==='landform':
       view!=='field'&&(rock!=='sandstone'||view==='stones'||state.form==='wall'))
     if(view!=='field'&&!cabinet)plan.occlusion={groundY:view==='outcrop'?-.15:0,resolution:game?192:tier==='far'?192:256,radius:.84,directions:game?10:tier==='near'?15:tier==='mid'?11:8}
     const t=performance.now()
@@ -599,8 +709,8 @@ async function build(home=false,waitForSurface=true) {
       const m=mesh(render?{...cell,...render}:cell,surface)
       if(cabinet&&state.kind==='arch'){
         crownCover(cell,m.geometry,plan.seed,state.variant)
-        if(state.variant==='seaArch')m.layers.set(1)
       }
+      if(cabinet&&(state.variant==='seaArch'||state.variant==='seaStack'))m.layers.set(1)
       if(view==='outcrop'&&cell.ranges) {
         m.layers.set(1)
         // Fill depth before shading the terrain behind the wall.
@@ -618,7 +728,7 @@ async function build(home=false,waitForSurface=true) {
       rockMeshes.push(m)
     }
     const field=view==='field'
-    const range=cabinet?(state.kind==='arch'?9.5:7.4):field?25:view==='stones'?4.2:9
+    const range=cabinet?(state.kind==='arch'||state.kind==='landform'?9.5:7.4):field?25:view==='stones'?4.2:9
     Object.assign(sun.shadow.camera,{left:-range,right:range,top:range,bottom:-range,near:.1,far:90})
     sun.shadow.camera.updateProjectionMatrix()
     sun.shadow.needsUpdate=true
@@ -644,6 +754,13 @@ async function build(home=false,waitForSurface=true) {
       sun.position.set(-9.8,8.1,6.9);sun.intensity=3.9
       rim.position.set(7.2,5.1,-7.4);rim.intensity=state.kind==='basalt'?2.6:1.5
       skyLight.intensity=1.95;skyLight.color.set(0xd6e4f5);skyLight.groundColor.set(0x9b948d)
+      if(state.kind==='landform'){
+        sun.position.set(-7.8,9.43,5.4)
+        sun.intensity=3.64
+        rim.intensity=2.24
+        skyLight.intensity=2.28
+        skyLight.groundColor.set(0xb9a993)
+      }
       if(state.kind==='arch'){
         // Reflected daylight reaches the underside from the pale ground.
         const gate=state.variant==='gate'
@@ -748,19 +865,20 @@ $('#export').onclick=async()=>{
   try {
     const {GLTFExporter}=await import('three/addons/exporters/GLTFExporter.js')
     if(token!==revision||token!==completed)return
-    const bank=state.view==='bank',name=bank?'bank-'+state.bank:state.kind+'-'+state.variant
+    const bank=state.view==='bank',gorge=state.view==='gorge',name=gorge?'gorge-'+state.gorge+'-'+state.collapse:bank?'bank-'+state.bank:state.kind+'-'+state.variant
     const filename=['geolojs',name,state.seed,state.lod].join('-')+'.glb'
     const group=new T.Group()
-    for(const m of world.children)if(bank?m.userData.rails:m.userData.ranges) {
-      const g=new T.BufferGeometry()
-      for(const name of ['position','normal','color'])g.setAttribute(name,m.geometry.getAttribute(name))
+    for(const m of world.children)if(bank?m.userData.rails:m.userData.ranges||gorge&&m.userData.bed) {
+      const g=new T.BufferGeometry(),source=m.userData.stable??m.geometry
+      for(const name of ['position','normal','color'])g.setAttribute(name,source.getAttribute(name))
       if(bank)g.setAttribute('bankMask',m.geometry.getAttribute('bankMask'))
-      g.setIndex(m.geometry.index)
+      g.setIndex(gorge&&m.userData.full?new T.BufferAttribute(m.userData.full,1):m.geometry.index)
       const part=new T.Mesh(g,new T.MeshStandardMaterial({vertexColors:true,roughness:.9}))
       part.name=m.name;group.add(part)
     }
     group.name='GeoloJS '+name
-    if(!bank&&world.userData.arch)group.userData.geolojs=world.userData.arch
+    if(gorge)group.userData.geolojs={gorge:world.userData.gorge}
+    if(!bank&&(world.userData.arch||world.userData.landform))group.userData.geolojs=world.userData.arch??world.userData.landform
     if(bank){
       group.userData.geolojs={
         cliffLine:bankPlan({...state,water:50}),
@@ -791,13 +909,16 @@ function remember(){
   const url=studyURL(location.href,state)
   if(url.href!==location.href)history.pushState(null,'',url)
 }
+const walk=walkControls({canvas,camera,controls,state,current:()=>displayed===revision?world?.userData:null,stop,invalidate,remember})
 const editor=lineEditor({camera,canvas,state,current:()=>displayed===revision?world:null,select,invalidate,stop})
 const gallery=browseStudies({state,select,stop,present})
 function select(next,fromHistory=false) {
   const keys=Object.keys(next).filter(key=>next[key]!==state[key])
   if(!keys.length)return
   Object.assign(state,next)
-  if(state.view==='bank'&&keys.length===1&&keys[0]==='water'){
+  if(state.view==='gorge'&&keys.length===1&&keys[0]==='walk'){
+    stop();walk(state.walk,true)
+  }else if(state.view==='bank'&&keys.length===1&&keys[0]==='water'){
     $('#water').value=state.water
     setWater()
   }else if(keys.every(key=>key==='pull'||key==='surface')){
@@ -812,7 +933,7 @@ function select(next,fromHistory=false) {
     stop()
     // A choice made during a drag supersedes any queued slider rebuild.
     waiting=false
-    build(keys.some(key=>['view','rock','seed','form','kind','variant','bank','preset'].includes(key))).catch(fail)
+    build(keys.some(key=>['view','rock','seed','form','kind','variant','bank','preset','gorge'].includes(key))).catch(fail)
   }
   if(!fromHistory)remember()
 }
@@ -822,6 +943,7 @@ function updateGuide(){
   const {view}=state
   const slab=!$('#refit').hidden
   const hint={
+    gorge:'Use Next stop to jump to a viewpoint. Scroll or press W and S to walk. Drag to look around. Before restores the wall. After shows the fall. Select After again to replay it. Download 3D saves the gorge as a GLB file.',
     bank:'Choose Edit line. Drag the upper points to change the height and the lower points to shift a bend. Restore returns to the original path. Download saves the bank wall and its line in a GLB file.',
     soil:'Compare the exposed layers and zoom in to see roots, stones and fine grain. The survey rod is one metre tall.',
     cabinet:state.kind==='arch'?'Play the camera tour to travel through the opening. Select Natural arches again to see the next shape. Download 3D saves the stone alone.':
@@ -833,9 +955,16 @@ function updateGuide(){
     field:'Slope changes the ground. Measured uses the original heights. Compare the stones on flat or steeper ground.'
   }
   $('#tip').textContent=hint[view]
+  const walking=view==='gorge'
+  $('#drag-label').textContent=walking?'Look':'Rotate'
+  $('#drag-tip').textContent=walking?'Drag to turn your head.':slab?'Drag the wall.':'Drag the rock.'
+  $('#scroll-label').textContent=walking?'Walk':'Zoom'
+  $('#scroll-tip').textContent=walking?'Scroll, press W or S, or use Walk.':'Scroll or pinch.'
+  canvas.setAttribute('aria-label',walking?'Walk through the gorge. Drag to look around. Scroll or press W and S to move.':
+    'Interactive rock study. Drag to rotate and scroll or pinch to zoom.')
   $('.hint span').classList.toggle('slab-hint',slab)
-  $('.hint span').firstChild.textContent=slab?'Drag slab to move ':'Drag to rotate '
-  $('.hint span').lastChild.textContent=slab?' Drag wall to rotate':' Scroll to zoom'
+  $('.hint span').firstChild.textContent=view==='gorge'?'Drag to look around ':slab?'Drag slab to move ':'Drag to rotate '
+  $('.hint span').lastChild.textContent=view==='gorge'?' Scroll to walk':slab?' Drag wall to rotate':' Scroll to zoom'
   $('#detail-tip').textContent=$('#profile').hidden?
     'Low detail uses fewer triangles.':'Low detail uses fewer triangles. Try Light mesh for games or Full mesh for close-ups.'
   $('#finish').classList.toggle('custom',!!state.surface)
@@ -890,6 +1019,11 @@ async function changeSurface(){
     }
   }
 }
+for(const b of document.querySelectorAll('[data-gorge]'))b.onclick=()=>select({gorge:b.dataset.gorge,walk:0,collapse:'fallen'})
+for(const b of document.querySelectorAll('[data-collapse]'))b.onclick=()=>{
+  if(b.dataset.collapse==='fallen'&&state.collapse==='fallen')replay()
+  else select({collapse:b.dataset.collapse})
+}
 for(const b of document.querySelectorAll('[data-bank]'))b.onclick=()=>{
   const bank=b.dataset.bank
   if(bank!==state.bank)select({bank,edits:'',water:50,erosion:Math.round(banks[bank].erosion*100)})
@@ -913,9 +1047,19 @@ $('#try-slab').onclick=()=>{
   select({rock:'sandstone',form:'wall',surface:'',pull:74})
   separation.focus({preventScroll:true})
 }
-$('#reset').onclick=reset
+$('#reset').onclick=()=>{
+  if(state.view==='gorge')state.walk=0
+  reset()
+  if(state.view==='gorge')remember()
+}
 $('#move').onclick=()=>{
   if(motion){stop();return}
+  if(state.view==='gorge'){
+    if(!world?.userData.walk||displayed!==revision)return
+    if(state.walk>98)state.walk=0
+    motion={walk:true,from:state.walk,to:100,duration:Math.max(1200,(100-state.walk)*279)}
+    setMotion(true);invalidate();return
+  }
   const arch=state.view==='cabinet'&&state.kind==='arch'
   // A visitor can be looking at a joint from centimetres away. Start the
   // track from a known clear approach if either entrance is out of view.
@@ -942,21 +1086,24 @@ $('#move').onclick=()=>{
 controls.addEventListener('change',invalidate)
 controls.addEventListener('start',stop)
 const layout=new ResizeObserver(()=>{if(ready)resize()})
-canvas.addEventListener('webglcontextlost',event=>{
-  event.preventDefault()
+// Three forwards both WebGL context loss and WebGPU device loss here.
+function restoreGraphics(){
+  if(canvas.dataset.lost)return
   ready=false
   canvas.dataset.lost='true'
   delete canvas.dataset.ready
-  worker.cancel();bankWorker.cancel();profileWorker.cancel()
+  worker.cancel();bankWorker.cancel();profileWorker.cancel();gorgeWorker.cancel()
   const tries=Number(sessionStorage.getItem('geolo:context-retries')||0)
   if(tries>=2){unavailable();stats.textContent='Graphics unavailable. Reload to retry.';return}
   unavailable(true)
   sessionStorage.setItem('geolo:context-retries',String(tries+1))
   stats.textContent='Restoring graphics…'
   setTimeout(()=>location.reload(),350)
-})
+}
+renderer.onDeviceLost=restoreGraphics
 async function initGraphics(){
   await renderer.init()
+  if(canvas.dataset.lost)return
   canvas.dataset.backend=renderer.backend.isWebGPUBackend?'WebGPU':'WebGL 2'
   resize()
   ready=true

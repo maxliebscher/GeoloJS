@@ -145,6 +145,31 @@ test('the edge table detects open, reversed, repeated and invalid faces',()=>{
   assert.equal(repeated.boundaryEdges,3)
   assert.throws(()=>auditMesh(p,[0,1,20]),/index/)
 })
+test('corridor batches contain only section geometry and refresh revision without rebuilding',()=>{
+  const road=new Corridor()
+  const input={revision:1,lod:'far',formations:[{id:'gate',kind:'arch',form:'gate'}],
+    pieces:[{id:'global'}],sections:[{id:'a',line:[[0,0],[2,0]],count:1},
+      {id:'b',line:[[5,0],[7,0]],count:1}]}
+  const first=road.update(input)
+  const a=first.batches.get('a'),b=first.batches.get('b')
+  assert.deepEqual(a.objects.map(o=>o.id),['a/0'])
+  assert.deepEqual(b.objects.map(o=>o.id),['b/0'])
+  const next=road.update({...input,revision:2})
+  assert.deepEqual(next.changed,[])
+  assert.notEqual(next.batches.get('a'),a)
+  assert.equal(next.batches.get('a').revision,2)
+  assert.equal(next.batches.get('b').revision,2)
+  assert.equal(next.batches.get('a').cells,a.cells)
+  assert.equal(next.batches.get('b').cells,b.cells)
+  assert.equal(a.revision,1)
+  const previous=next.batches.get('a')
+  assert.throws(()=>road.update({...input,revision:1.5}),/revision/)
+  assert.throws(()=>road.update({...input,revision:3,sections:[...input.sections,
+    {id:'bad',line:[[0,0]],count:1}]}),/distinct points/)
+  assert.equal(road.batches.get('a'),previous)
+  assert.equal(road.batches.get('b').revision,2)
+})
+
 test('section cache keeps remote geometry and local IDs',()=>{
   const sections=[{id:'east',line:[[0,0],[4,0]],count:5},{id:'west',line:[[-8,2],[-3,1]],count:4}]
   const road=new Corridor()

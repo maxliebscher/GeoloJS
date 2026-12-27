@@ -8,7 +8,7 @@ const forms=Object.entries(formations).flatMap(([kind,t])=>Object.keys(t.forms).
 const closed=a=>a.boundaryEdges+a.windingConflicts+a.degenerateTriangles===0&&a.signedVolume>0
 
 test('every form is closed, bounded and lighter at distance',()=>{
-  assert.equal(forms.length,19)
+  assert.equal(forms.length,26)
   for(const [kind,form] of forms) {
     let last=Infinity,box
     for(const lod of tiers) {
@@ -50,6 +50,39 @@ test('seed, id and process change the shape. Equal input does not',()=>{
   assert.throws(()=>formation({seed:NaN}),/seed/)
   assert.throws(()=>formation({root:1e100}),/root/)
   assert.throws(()=>formation({kind:'hoodoo',count:0}),RangeError)
+})
+
+test('landform summits stay fixed and the exposed limestone bed faces up',()=>{
+  for(const form of Object.keys(formations.landform.forms)){
+    for(const [seed,erosion] of [[42,.64],[937,1],[73,0]]){
+      let peak
+      for(const [k,lod] of tiers.entries()){
+        const rock=formation({kind:'landform',form,lod,seed,erosion})
+        assert.ok(closed(rock.audit),form+' '+seed+' '+lod)
+        peak??=rock.peak
+        assert.deepEqual(rock.peak,peak,form+' summit '+seed+' '+lod)
+        if(form!=='pavement')continue
+        const {positions:p,indices:i}=rock
+        // Every top face must have positive area in the XZ projection,
+        // even at the concave margins between two limestone blocks.
+        const triangles=2*44*32*(3-k)**2
+        for(let l=0;l<3*triangles;l+=3){
+          const a=i[l]*3,b=i[l+1]*3,c=i[l+2]*3
+          const up=(p[b+2]-p[a+2])*(p[c]-p[a])-(p[b]-p[a])*(p[c+2]-p[a+2])
+          assert.ok(up>0)
+        }
+      }
+    }
+  }
+})
+
+test('sea stack contacts respect the water gaps between its separate roots',()=>{
+  const {objects:[stack],cells}=compile({formations:[{kind:'landform',form:'seaStack',id:'coast',yaw:.58,mask:true}]})
+  assert.equal(stack.material,'basalt')
+  assert.equal(stack.contactFootprints.length,8)
+  assert.deepEqual(stack.mask.contactFootprints,stack.contactFootprints)
+  assert.equal(cells.length,1)
+  assert.ok(stack.supports.length>8)
 })
 
 test('basalt keeps every column and break plane when switching detail',()=>{

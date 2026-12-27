@@ -1,4 +1,4 @@
-import {examples,exampleIndex,selection,highlightCount} from './examples.js'
+import {examples,exampleIndex,selection,highlightCount,randomStudies} from './examples.js'
 import {studyURL} from './study-url.js'
 
 const $=q=>document.querySelector(q)
@@ -7,6 +7,9 @@ const wrap=i=>(i+examples.length)%examples.length
 
 export function browseStudies({state,select,stop,present}){
   const gallery=$('#gallery'),rail=$('#browse-rail'),toggle=$('#browse')
+  const random=$('#random'),params=new URLSearchParams(location.search)
+  const roll=randomStudies(Math.random,{raw:params.has('raw')})
+  random.hidden=params.has('legacy')
   const prev=$('#previous'),next=$('#next'),catalogue=$('#catalogue')
   const play=$('#play-highlights'),pause=$('#end-highlights')
   let current=0,filter='All',cards=[],playing=false,timer
@@ -80,12 +83,14 @@ export function browseStudies({state,select,stop,present}){
       button.onclick=()=>filterBy(group)
       $('#shelves').append(button)
     }
+    const columns=7,rows=Math.ceil(examples.length/columns)
     cards=examples.map(({title,group},i)=>{
       const card=document.createElement('button')
       card.className='specimen'
       card.title=group+' · '+title
       const frame=document.createElement('i'),label=document.createElement('span')
-      frame.style.backgroundPosition=(i%6)*20+'% '+(Math.floor(i/6)*100/7)+'%'
+      frame.style.backgroundSize=columns*100+'% '+rows*100+'%'
+      frame.style.backgroundPosition=(i%columns)*100/(columns-1)+'% '+Math.floor(i/columns)*100/(rows-1)+'%'
       label.textContent=title
       card.append(frame,label)
       card.onclick=()=>choose(i)
@@ -104,13 +109,24 @@ export function browseStudies({state,select,stop,present}){
   gallery.addEventListener('toggle',e=>{
     if(e.newState==='open')cards[current].scrollIntoView({block:'nearest'})
   })
+  function shuffle(){
+    finish()
+    stop()
+    // Remember hand-scrolled distance too, so Back returns to this spot.
+    history.replaceState(null,'',studyURL(location.href,state))
+    select(roll(state))
+  }
+  random.onclick=shuffle
   prev.onclick=()=>choose(current-1)
   next.onclick=()=>choose(current+1)
   window.addEventListener('keydown',e=>{
     if(!(e.target instanceof Element)||e.defaultPrevented||e.metaKey||e.altKey||e.ctrlKey||e.shiftKey||e.repeat||
        e.target.matches('input,select,textarea,[contenteditable=true],[role=slider]')||
        document.querySelector(':popover-open'))return
-    if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
+    if(!random.hidden&&e.key.toLowerCase()==='r'){
+      e.preventDefault()
+      shuffle()
+    }else if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
       e.preventDefault()
       choose(current+(e.key==='ArrowRight'?1:-1))
     }
@@ -119,7 +135,7 @@ export function browseStudies({state,select,stop,present}){
   // that setting. OrbitControls keeps the canvas wheel for zooming.
   let last=-Infinity,total=0,source
   function wheel(e){
-    if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||document.querySelector(':popover-open'))return
+    if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||random.contains(e.target)||document.querySelector(':popover-open'))return
     const input=e.currentTarget
     e.preventDefault()
     const delta=e.deltaY||e.deltaX
@@ -143,7 +159,7 @@ export function browseStudies({state,select,stop,present}){
   for(const item of [rail,...document.querySelectorAll('header select')])
     item.addEventListener('wheel',wheel,{passive:false})
   let touch
-  rail.addEventListener('touchstart',e=>{touch=e.touches.length===1?e.touches[0]:null},{passive:true})
+  rail.addEventListener('touchstart',e=>{touch=e.touches.length===1&&!random.contains(e.target)?e.touches[0]:null},{passive:true})
   rail.addEventListener('touchcancel',()=>{touch=null},{passive:true})
   rail.addEventListener('touchend',e=>{
     if(!touch)return

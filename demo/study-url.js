@@ -7,10 +7,12 @@ const defaults={
   view:'cabinet',kind:'basalt',variant:'organ',process:formations.basalt.value,
   rock:'sandstone',form:'wall',surface:'',environment:'graybox',slope:'real',
   seed:42,lod:'near',profile:'game',pull:74,
+  gorge:'saxony',collapse:'fallen',walk:0,
   bank:'loess',preset:'loessOverGravel',water:50,erosion:74,edits:'',trees:'auto'
 }
 const options={
-  view:['cabinet','outcrop','cut','stones','field','bank','soil'],
+  view:['cabinet','outcrop','cut','stones','field','bank','soil','gorge'],
+  gorge:['saxony','alpine','slot'],collapse:['intact','fallen'],
   bank:Object.keys(banks),preset:Object.keys(profiles),trees:['auto','on','off'],
   rock:['sandstone','gohrisch','limestone','granite'],
   form:['wall','pillar','shelf','alcove'],environment:['graybox','woodland'],
@@ -30,6 +32,7 @@ export function readStudy(params) {
     const value=params.get(key)
     if(allowed.includes(value))next[key]=value
   }
+  if(!params.has('view')&&params.has('gorge'))next.view='gorge'
   if(!params.has('view')&&params.has('bank'))next.view='bank'
   if(!params.has('view')&&params.has('preset'))next.view='soil'
   next.erosion=Math.round(banks[next.bank].erosion*100)
@@ -47,9 +50,10 @@ export function readStudy(params) {
   const variants=cases[next.kind].forms
   next.variant=Object.hasOwn(variants,params.get('variant'))?params.get('variant'):Object.keys(variants)[0]
   next.process=formations[next.kind].value
-  for(const key of ['process','seed','pull','water','erosion']) {
+  for(const key of ['process','seed','pull','water','erosion','walk']) {
     const raw=params.get(key),v=Number(raw)
     if(!raw?.trim()||!Number.isFinite(v))continue
+    if(key==='walk')next.walk=Math.min(100,Math.max(0,Math.round(v*10)/10))
     if(key==='process'&&v>=0&&v<=1)next.process=v
     if(key==='seed'&&Number.isSafeInteger(v))next.seed=v
     if(['pull','water','erosion'].includes(key))next[key]=Math.min(100,Math.max(0,Math.round(v)))
@@ -69,7 +73,7 @@ export function studyURL(href,state) {
     if(key==='erosion')keep=state.erosion!==Math.round(banks[state.bank].erosion*100)
     if(key==='process')keep=state.process!==formations[state.kind].value
     if(key==='variant')keep=state.variant!==Object.keys(cases[state.kind].forms)[0]
-    if(keep)url.searchParams.set(key,state[key])
+    if(keep)url.searchParams.set(key,key==='walk'?Math.round(state[key]*10)/10:state[key])
     else url.searchParams.delete(key)
   }
   return url

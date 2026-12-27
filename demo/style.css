@@ -57,6 +57,7 @@ a svg{width:13px;height:13px}
 .palette button{padding-inline:9px;color:#d4dbda}
 .palette [aria-pressed=true]{color:#fff3e8;background:#ffbc8620;box-shadow:inset 0 0 0 1px #ffbc864f}
 .palette i{border-radius:50%;width:15px;height:15px;flex:none;border:1px solid #ffffff52;background:#586065 0 50%/400% 100% url('./swatches.png')}
+[data-kind=landform] i{background:linear-gradient(158deg,#ecc393 30%,#925537 31% 43%,#e0af83 44% 64%,#704a37 66%)}
 [data-kind=arch] i{background:radial-gradient(ellipse at 53% 96%,#283034 0 35%,#ffd294 37% 44%,#bc6740 46% 65%,#693a2d 66%)}
 [data-kind=basalt] i{background:linear-gradient(115deg,#666f72 30%,#424a50 30% 62%,#252a30 62%)}
 [data-kind=concretion] i{background:radial-gradient(circle,#e8c377 18%,#6c5a45 24% 58%,#a29a8b 62%)}
@@ -138,7 +139,7 @@ p{margin:0;color:#d3d9d9;line-height:1.45}
   .actions{margin-right:var(--pad)}
   .actions a{margin-left:auto}
 }
-@media(max-width:1260px){
+@media(max-width:1380px){
   #kinds .long{display:none}#kinds .short{display:inline}
   #kinds button{padding-inline:6px}
 }
@@ -281,6 +282,13 @@ p{margin:0;color:#d3d9d9;line-height:1.45}
 #browse-rail button:hover,header:has(#gallery:popover-open) #browse{background:#ffbb8628}
 #browse-rail #browse{padding-inline:7px;gap:7px;border-inline:1px solid #ffffff17;border-radius:0;color:#ffe0c4}
 #browse svg{width:15px;color:var(--accent)}
+#browse-rail #random{
+  padding-inline:9px;border-left:1px solid #ffbc8640;border-radius:0 6px 6px 0;
+  background:#ffbe8810;color:#ffca9f;gap:6px
+}
+#browse-rail #random:hover{background:#ffbc8630}
+#random svg{width:16px;height:16px}
+#random:active svg{transform:rotate(15deg)}
 #ordinal{color:#c3cbc9;font:11px Consolas,monospace;white-space:pre}
 #gallery{
   position:fixed;inset:calc(var(--height) + 6px) auto auto var(--pad);margin:0;
@@ -301,10 +309,10 @@ p{margin:0;color:#d3d9d9;line-height:1.45}
 #shelves [aria-pressed=true]{color:var(--accent);background:#ffbb861c}
 #catalogue{display:grid;grid-auto-rows:max-content;align-content:start;min-height:0;grid-template-columns:repeat(4,minmax(0,1fr));gap:11px 10px;overflow:auto;overscroll-behavior:contain;padding:13px;scrollbar-color:#556263 #161c1e;scrollbar-width:thin}
 .specimen{min-width:0;height:auto;display:grid;grid-template-columns:100%;align-self:start;padding:0;text-align:left;background:#252d30;overflow:hidden;border:1px solid #374246}
-.specimen i{display:block;width:100%;aspect-ratio:16/9;background:#3a4244 url(./gallery.webp) center/600% 800% no-repeat}
+.specimen i{display:block;width:100%;aspect-ratio:16/9;background:#3a4244 url(./gallery.webp) center no-repeat}
 .specimen span{display:block;font-weight:550;font-size:12px;padding:8px 9px;overflow:hidden;text-overflow:ellipsis}
 .specimen[aria-current=true],.specimen:hover{color:#ffcca2;background:#3c342f;border-color:#ffc18d}
-@media(min-width:1580px) and (max-width:1730px){
+@media(min-width:1580px) and (max-width:1820px){
   .primary{gap:12px}nav button{padding-inline:7px}
   #turn span,#reset span{display:none}
 }
@@ -314,7 +322,7 @@ p{margin:0;color:#d3d9d9;line-height:1.45}
   .primary{gap:12px}
   nav button{padding-inline:6px}
 }
-@media(max-width:1407px){
+@media(max-width:1579px){
   .actions a,#info span{display:none}
   .actions{justify-content:flex-end}
   .quality{margin-left:auto}
@@ -416,8 +424,9 @@ p{margin:0;color:#d3d9d9;line-height:1.45}
   .specimen span{font-size:11.5px;padding:7px}
   #seed svg{width:14px}
 }
-@media(max-width:450px){
-  #kinds button{padding-inline:3px}
+@media(max-width:475px){
+  #kinds button{padding-inline:2px}
+  #kinds{gap:0}
 }
 @media(max-width:416px){
   #profile,#lod{font-size:11px;padding-left:4px;padding-right:17px;background-position:right 3px center}
@@ -491,4 +500,80 @@ p{margin:0;color:#d3d9d9;line-height:1.45}
 @media(max-width:385px){
   .gallery-head h2{font-size:16px}
   #play-highlights svg,#end-highlights svg{display:none}
+}
+
+/* The gorge shares the compact scene bar. The camera controls stay next
+   to the two rockfall states, including in the touch layout. */
+#collapse,#walk{display:flex;align-items:center;gap:4px;font-size:12px}
+#collapse b,#walk b{font-weight:550;margin-inline:6px;color:#c5cecc}
+#collapse button[aria-pressed=true]{color:var(--accent);background:#ffbb861c}
+#walk{margin-left:8px}
+#walk input{width:clamp(105px,11vw,194px)}
+[data-scene=gorge] canvas{cursor:grab}
+[data-scene=gorge] canvas:active{cursor:grabbing}
+@media(min-width:826px) and (max-width:1850px){nav button{padding-inline:6px}}
+@media(min-width:826px) and (max-width:1350px){nav .long{display:none}nav .short{display:inline}}
+@media(min-width:826px) and (max-width:1060px){nav button{font-size:11.5px;padding-inline:4px}}
+@media(min-width:826px) and (max-width:960px){nav button{font-size:11px;padding-inline:3px}#browse-rail #browse{padding-inline:3px}}
+@media(min-width:701px) and (max-width:920px){
+  #gorges button,#collapse button{padding-inline:4px}
+  #collapse,#walk{gap:1px}#walk{margin-left:0}#walk input{width:78px}
+  [data-scene=gorge] #export span{display:none}
+}
+@media(max-width:752px){nav .long{display:none}nav .short{display:inline}}
+@media(max-width:700px){
+  #walk{flex:1;min-width:0;margin-left:1px}
+  #walk input{width:100%;min-width:42px}
+  #walk b,#collapse b{margin-inline:2px}
+  #walk,#collapse{font-size:11px;gap:1px}
+}
+@media(max-width:485px){
+  nav button{padding-inline:2px;font-size:10.8px}
+  [data-scene=gorge] #export span{display:none}
+  [data-scene=gorge] #export svg{display:inline}
+  [data-scene=gorge] #export{width:28px}
+}
+@media(max-width:380px){nav button{letter-spacing:-.3px;font-size:10px;padding-inline:1px}}
+#walk label{min-width:0;gap:2px;flex:auto}
+#gorge-stop{color:var(--accent);gap:2px}
+#gorge-stop svg{width:14px;height:14px}
+@media(min-width:701px) and (max-width:1060px),(max-width:530px){
+  #gorge-stop>span{display:none}
+  #gorge-stop{padding-inline:3px;min-width:28px}
+}
+@media(min-width:365px) and (max-width:530px){
+  #gorge-stop>span{display:inline}
+  #gorge-stop>span span{display:none}
+}
+@media(max-width:385px){#walk b{display:none}}
+#collapse svg{width:13px;height:13px}
+@media(max-width:890px){#collapse svg{display:none}}
+
+@media(min-width:1580px) and (max-width:1819px){
+  #ordinal,.actions a,#info span,#move span{display:none}
+}
+@media(min-width:826px) and (max-width:1140px){
+  #seed .more,.brand span{display:none}
+  .primary{gap:7px}
+}
+@media(min-width:826px) and (max-width:990px){
+  .brand,#random svg{display:none}
+  #browse-rail #random{padding-inline:6px}
+}
+@media(max-width:795px){
+  #ordinal{display:none}
+}
+@media(max-width:600px){
+  #seed .more{display:none}
+  #browse-rail #random{padding-inline:6px;gap:3px}
+}
+@media(max-width:480px){
+  #random svg,#seed svg{display:none}
+  #browse-rail #random{min-width:48px;font-size:11px;padding-inline:5px}
+  .actions button{min-width:26px}
+}
+@media(max-width:369px){
+  #random span{display:none}
+  #random svg{display:inline}
+  #browse-rail #random{min-width:29px}
 }

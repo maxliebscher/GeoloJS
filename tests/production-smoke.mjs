@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { Worker } from 'node:worker_threads';
 import { planLandscaping } from '../src/landscaping-planner.js';
-import { fractureData, cliffLine, heightAt, soilProfile, compile, surfaceData, laminaData, sandstonePores } from '../src/index.js';
+import { gorge, fractureData, cliffLine, heightAt, soilProfile, compile, surfaceData, laminaData, sandstonePores } from '../src/index.js';
 import { weatherData } from '../src/weather.js';
 
 const prefix='/GeoloJS/';
@@ -86,7 +86,8 @@ try {
     workerData:{entry:new URL('assets/'+moduleName,root).href}
   });
   const sample={revision:12,pieces:[{id:'bench',kind:'slab',segments:8,source:[1,.8,1]}],
-    formations:[{id:'door',kind:'arch',form:'gate',x:10,yaw:.61}],
+    formations:[{id:'door',kind:'arch',form:'gate',x:10,yaw:.61},
+      {id:'fold',kind:'landform',form:'fold',x:-12,erosion:.73}],
     cliff:{cut:true,form:'shelf'},lod:'far',joints:true,occlusion:{directions:6,groundY:0}};
   const built=await new Promise((resolve,reject)=>{
     const timer=setTimeout(()=>reject(new Error('GeoloJS production worker timed out')),15000);
@@ -96,10 +97,29 @@ try {
   });
   assert.deepEqual(built,compile(sample));
   assert.equal(built.objects.find(o=>o.id==='door').colliders.length,16);
+  assert.ok(built.objects.find(o=>o.id==='fold').contactFootprints.length)
   assert.ok(built.cells[0].rockPositions instanceof Float32Array);
   assert.ok(built.cells[0].visibility instanceof Float32Array);
   assert.ok(built.cells[0].exposure instanceof Uint8Array);
   assert.ok(built.cells[0].joints instanceof Float32Array);
+  const reach={lod:'far',stations:[
+    {id:'a',center:[0,0,6],width:6,left:8,right:7,fall:'right'},
+    {id:'b',center:[1,0,0],width:5,left:7,right:8,chock:true},
+    {id:'c',center:[0,0,-6],width:5,left:7,right:7}
+  ]};
+  const gorgeCache=new Map();
+  for(const plan of [reach,{...reach,levels:{b:'mid'}},{...reach,active:['a']}]) {
+    const expected=gorge(plan,gorgeCache);
+    const payload=await new Promise((resolve,reject)=>{
+      const timer=setTimeout(()=>reject(new Error('Gorge worker timed out')),15000);
+      worker.once('message',data=>{clearTimeout(timer);data.error?reject(new Error(data.error)):resolve(data.result)});
+      worker.postMessage({gorge:plan});
+    });
+    assert.deepEqual(payload.__gorgeSectionIds,expected.sections.map(s=>s.id));
+    assert.deepEqual(payload.sections,expected.sections.filter(s=>expected.changed.includes(s.id)));
+    assert.deepEqual(payload.metrics,expected.metrics);
+    assert.deepEqual(payload.removed,expected.removed);
+  }
   await worker.terminate();
   const surfaceFile=entry.match(/bake-surface-[\w-]+\.js/)[0];
   worker=new Worker(new URL('./helpers/web-worker.mjs',import.meta.url),{

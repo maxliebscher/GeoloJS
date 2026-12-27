@@ -2,13 +2,15 @@ import * as T from 'three/webgpu'
 import {attribute,mix,positionWorld,smoothstep,texture,vec3} from 'three/tsl'
 import {stream} from '../src/geology.js'
 import {growthSites} from '../src/growth-sites.js'
+import {gorgeAnchors} from '../src/gorge-morph.js'
 import {createRockNoise} from '../src/landscaping-field.js'
-import {ledges,spraySheet} from './forest.js'
+import {ledges,spraySheet,woodland} from './forest.js'
 
 // Four cutouts share one draw with the exposed root ribbons. Draw the
 // foliage once, with enough empty space for the smaller mip levels.
-let atlas
-function plants(){
+const atlases=new Map()
+function plants(detailed=false){
+  let atlas=atlases.get(detailed)
   if(!atlas){
     atlas=document.createElement('canvas')
     atlas.width=1088;atlas.height=384
@@ -30,12 +32,47 @@ function plants(){
         ctx.ellipse(x+dx,y-h+6,1.9,10,side*.44,0,Math.PI*2);ctx.fill()
       }
     }
-    ctx.drawImage(spraySheet(true),518,9,244,369)
+    if(detailed)fronds(ctx)
+    else ctx.drawImage(spraySheet(true),518,9,244,369)
     ctx.drawImage(spraySheet(false),772,8,248,369)
+    atlases.set(detailed,atlas)
   }
   const tex=new T.CanvasTexture(atlas)
   tex.anisotropy=4
   return tex
+}
+
+// A tapered pinna silhouette for close ground-level views. Each blade has
+// separate leaflets, a curved spine and open air between neighbouring rows.
+function fronds(ctx) {
+  const rand=stream(73,'ravine','fronds')
+  const stem=v=>644+Math.sin(v*4)*8
+  ctx.lineCap='round'
+  ctx.strokeStyle='#c9be77'
+  ctx.lineWidth=2.1
+  ctx.beginPath()
+  for(let i=0;i<36;i++)ctx.lineTo(stem(i/35),380-i*10.4)
+  ctx.stroke()
+  for(let i=0;i<18;i++)for(let d of [-1,1]){
+    const v=(i+.5)/18,x=stem(v),y=380-v*359+d*2.7
+    const width=101*(.68+rand()*.32)*(1-v**2)*Math.min(.58+4*v,1)
+    ctx.save();ctx.translate(x,y);ctx.scale(d,1);ctx.rotate(-.07-v*.65)
+    const a=144+Math.round(98*rand())
+    ctx.strokeStyle='rgb('+a+','+a+','+a*.71+')'
+    ctx.lineWidth=1.6
+    ctx.beginPath();ctx.moveTo(0,0);ctx.quadraticCurveTo(width*.74,-5,width,-13);ctx.stroke()
+    for(let n=0;n<12;n++)for(const side of [-1,1]){
+      const t=n/12,px=t*width,py=-13*t*t
+      const light=a*(.78+.22*rand())
+      const tip=width*.172*(1-.67*t),reach=side*(11.2-6*t)*(1-v*.7)
+      ctx.fillStyle='rgb('+light+','+light+','+light*.83+')'
+      ctx.beginPath();ctx.moveTo(px,py)
+      ctx.quadraticCurveTo(px+2,py+reach*.75,px+tip,py+reach-tip*.27)
+      ctx.quadraticCurveTo(px+tip*.61,py+reach*.31,px+width*.054,py-1)
+      ctx.fill()
+    }
+    ctx.restore()
+  }
 }
 
 const dry=[.351,.255,.094],turf=[.152,.213,.042],fern=[.09,.176,.041]
@@ -74,7 +111,7 @@ export function crownMaterial(mat,weather,rock){
   return mat
 }
 
-function groundCover(seed,kind,lod){
+function groundCover(seed,kind,lod,detailed=false){
   const p=[],uv=[],rgb=[],index=[]
   const patch=habitat(seed),scale={near:1,mid:.57,far:.23}[lod]
   const vertex=(x,y,z,c,t,u=1056/1088,v=.5)=>{
@@ -97,7 +134,7 @@ function groundCover(seed,kind,lod){
         const t=j/m,offset=t*sweep
         const X=x+u*offset+wind*s*t+normal[0]*s*.31*t
         const Z=z+v*offset+normal[2]*s*.31*t
-        const Y=y-.015+s*(type===2?(1.54*t-1.42*t*t):t)
+        const Y=y-.015+s*(type===2?detailed?(1.71*t-1.28*t*t):(1.54*t-1.42*t*t):t)
         const light=tone*(.36+t*.97)
         const id=vertex(X-v*width,Y,Z+u*width,tint,light,(type+.013)*256/1088,t)
         vertex(X+v*width,Y,Z-u*width,tint,light,(type+.987)*256/1088,t)
@@ -129,14 +166,14 @@ function groundCover(seed,kind,lod){
     for(const [key,data,n] of [['position',p,3],['color',rgb,3],['uv',uv,2]])
       geo.setAttribute(key,new T.Float32BufferAttribute(data,n))
     geo.setIndex(index);geo.computeVertexNormals()
-    const mat=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,map:plants(),
+    const mat=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,map:plants(detailed),
       alphaTest:.39,alphaToCoverage:true,roughness:.96})
     const brush=new T.Mesh(geo,mat)
     brush.name='Living rim'
     brush.castShadow=brush.receiveShadow=true
     return brush
   }
-  return {patch,scale,tuft,roots,finish}
+  return {patch,scale,tuft,roots,finish,count:()=>index.length}
 }
 
 export function archGrowth({seed,lod,formations},result){
@@ -212,4 +249,43 @@ export function bankGrowth(wall,ground){
     ground.colors=colors
   }
   return finish()
+}
+
+export function gorgeGrowth(sections,{seed,lod,material},grade){
+  if(material==='sandstone')return null
+  const alpine=material==='limestone'
+  const {patch,scale,tuft,roots,finish,count}=groundCover(seed,'gate',lod,true)
+  const rimSites=[],cuts=[0]
+  for(const section of sections){
+    const {bed,placements}=section
+    const fall=placements.find(p=>p.id==='fall')?.collision
+    // The bed is invariant. Along the wall, sample only the shared,
+    // weathered lattice so that roots stay put when the rock refines.
+    for(const ground of [false,true]){
+      const sites=ground?growthSites(bed,{seed,spacing:.143,minUp:.44}):gorgeAnchors(section)
+      for(const s of sites) {
+        if(!ground&&s.normal[1]<.37)continue
+        const {x,y,z}=s,h=y-grade*(z-2)
+        if(!ground&&s.soil>.93&&h>4&&!alpine&&s.normal[1]>.61&&
+          stream(seed,s.key,'canopy')()<.224&&!rimSites.some(v=>(v.x-x)**2+(v.z-z)**2<2.1**2))rimSites.push(s)
+        if(h<.083||ground&&h>.36)continue
+        const high=h>3.9
+        const random=stream(seed,s.key,'ravine')
+        const damp=patch(x+.3,z)*(.64+.81*s.cover+.37*s.wet)
+        const rank=scale*(high?.123:ground?.38:.72)*(alpine?.27:1)
+        if(random()>rank*damp*damp)continue
+        if(ground&&fall&&x>fall.min[0]&&x<fall.max[0]&&z>fall.min[2]&&z<fall.max[2])continue
+        const type=high?1:random()<(ground?.62:.6)?2:random()<.43?3:1
+        const size=(type===2?.21:.082)+random()**1.6*(type===2?.57:.27)
+        tuft(s,random,size*(ground?1.06:.92),type,.05)
+        if(!ground&&!high&&random()<.12)roots(x,y,z,random)
+      }
+    }
+    cuts.push(count())
+  }
+  const group=new T.Group(),herbs=finish()
+  if(herbs){herbs.userData.cuts=cuts;group.add(herbs)}
+  if(rimSites.length)group.add(woodland(seed,null,null,null,{},null,lod,rimSites))
+  group.traverse(m=>m.layers.set(1))
+  return group
 }

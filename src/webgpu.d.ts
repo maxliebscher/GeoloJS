@@ -35,3 +35,9 @@ export interface StoneMaterialOptions {
   debug?:'moisture'|'moss'|'lichen'|'roughness'|'grain'|'accessibility'|'joints'
 }
 export function stoneMaterial(rock:Rock,options?:StoneMaterialOptions):MeshStandardNodeMaterial
+
+export function gorgeMaterial(rock:import('./index.js').GorgeMaterial,options?:{
+  map?:Texture; normalRoughness?:Texture; weather?:Texture; fractures?:Texture; pores?:Texture
+  faceScan?:boolean; waterDistance?:boolean
+  debug?:'moisture'|'moss'|'roughness'|'grain'|'accessibility'|'joints'
+}):MeshStandardNodeMaterial

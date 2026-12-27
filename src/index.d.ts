@@ -19,6 +19,22 @@ export type XYZ = [number, number, number]
 export interface Grid {origin: XZ; step: XZ; rows: number[][]}
 export interface Patch {positions:ArrayLike<number>; indices:ArrayLike<number>}
 export type Terrain=Grid|Patch
+export function isPatch(grid:Terrain|null|undefined):grid is Patch
+export function checkPatch(patch:Patch):void
+export interface HeightfieldOptions {
+  width?:number; height?:number; cellSize?:number
+  [option:string]:unknown
+}
+export interface HeightfieldKernels {
+  generateHeightfield(options:HeightfieldOptions & {width:number;height:number;cellSize:number}):ArrayLike<number>|{heights:ArrayLike<number>}
+  computeHeightfieldNormals(heights:Float32Array,width:number,height:number,cellSize:number):ArrayLike<number>|{normals:ArrayLike<number>}
+  hydraulicErosion?(heights:Float32Array,width:number,height:number,options:Record<string,unknown>):unknown
+}
+export interface HeightfieldKernelAdapter {
+  generateChunk(options?:HeightfieldOptions):{heights:Float32Array;normals:Float32Array;width:number;height:number}
+  erode(heights:Float32Array,width:number,height:number,options?:Record<string,unknown>):Float32Array
+}
+export function createHeightfieldKernelAdapter(kernels:HeightfieldKernels):HeightfieldKernelAdapter
 export interface GrowthOptions {
   seed?:number
   /** Horizontal sample spacing in metres, default 0.22. */
@@ -90,8 +106,8 @@ export interface Input extends Geology {
   formations?:PlacedFormation[]; water?:Water
   terrain?:Terrain; exclude?:XZ[][]; pieces?:Stone[]; sections?:Section[]; cliff?:Cliff; linings?:Lining[]
 }
-export type FormationKind='arch'|'basalt'|'concretion'|'hoodoo'|'tsingy'|'tufa'
-export type FormationForm='gate'|'bridge'|'seaArch'|'organ'|'rosette'|'causeway'|'whole'|'split'|'trovant'|'spires'|'goblins'|'chimneys'|'mushroom'|'corridor'|'maze'|'blade'|'lump'|'pillar'|'ledge'
+export type FormationKind='arch'|'landform'|'basalt'|'concretion'|'hoodoo'|'tsingy'|'tufa'
+export type FormationForm='tafoni'|'fold'|'graniteTor'|'talus'|'pavement'|'mesa'|'seaStack'|'gate'|'bridge'|'seaArch'|'organ'|'rosette'|'causeway'|'whole'|'split'|'trovant'|'spires'|'goblins'|'chimneys'|'mushroom'|'corridor'|'maze'|'blade'|'lump'|'pillar'|'ledge'
 export interface FormationOptions {
   kind?:FormationKind; form?:FormationForm; seed?:number; id?:string; lod?:Tier; size?:XYZ
   /** Metres of closed rock below the ground. */
@@ -105,7 +121,7 @@ export interface FormationOptions {
   shrinkage?:number
   /** Trovant: number of merged cementation centres. */
   growth?:number
-  /** Hoodoos and arches: recession of the soft beds or widening of the opening. */
+  /** Hoodoos, arches and landforms: recession, joint opening or debris accumulation. */
   erosion?:number
   count?:number
   /** Tsingy: depth of the flutes and width of the joints. */
@@ -268,3 +284,56 @@ export interface HeightfieldKernelAdapter {
   erode(heights:Float32Array,width:number,height:number,opts?:Record<string,unknown>):Float32Array
 }
 export function createHeightfieldKernelAdapter(kernels:HeightfieldKernels):HeightfieldKernelAdapter
+
+export type GorgeMaterial='gohrisch'|'limestone'|'sandstone'
+export interface GorgeStation {
+  id:string
+  /** River datum in metres, Y up. Left and right follow the direction of travel. */
+  center:XYZ
+  width:number; left:number; right:number
+  /** Options on the interval starting here. */
+  fall?:'left'|'right'
+  /** A linked group of erosion hollows at the foot of the selected wall. */
+  recess?:'left'|'right'
+  chock?:boolean
+}
+export interface GorgeOptions {
+  stations:GorgeStation[]
+  material?:GorgeMaterial; seed?:number; lod?:Tier
+  /** Tier overrides by outgoing station ID. */
+  levels?:Record<string,Tier>
+  /** Whitelist of outgoing station IDs, in any order. */
+  active?:readonly string[]
+  /** Reconstruct the unbroken wall when false. */
+  rockfall?:boolean
+  /** Loose stones per reach, 0 to 96. */
+  scree?:number
+}
+export interface GorgeRange extends Range {
+  /** Index counts at the start of this range, face only and face plus rim. */
+  front:number; visible:number
+  grid?:{columns:number[];levels:number[];rows:number;lip:number[]}
+}
+export interface GorgeSection {
+  id:string; lod:Tier
+  rock:Omit<Cell,'ranges'> & {ranges:GorgeRange[];rockPositions:Float32Array;masks:Uint8Array;visibility:Float32Array;exposure:Uint8Array}
+  bed:Surface & {masks:Uint8Array}
+  /** Interleaved x, y, z, half width of the channel. */
+  line:Float32Array
+  placements:Placement[]
+  /** Interleaved global wall and fallen block vertex IDs in rock. */
+  fracture?:{side:'left'|'right';pairs:Uint32Array}
+}
+export interface GorgeResult {
+  sections:GorgeSection[]; changed:string[]; removed:string[]
+  metrics:Result['metrics']
+}
+export type GorgeCache=Map<string,{signature:string;layout:string;section:GorgeSection}>
+export function gorge(options:GorgeOptions,cache?:GorgeCache):GorgeResult
+/** The fine topology projected onto the corresponding lower-detail wall. */
+export function gorgeMorph(fine:GorgeSection,coarse:GorgeSection):GorgeSection['rock']
+export interface GorgeAnchor extends GrowthSite {
+  /** Stable station, wall and lattice address. Only the vertex index and normal depend on the tier. */
+  key:string; side:'left'|'right'; vertex:number
+}
+export function gorgeAnchors(section:GorgeSection):GorgeAnchor[]

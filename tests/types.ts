@@ -1,9 +1,19 @@
-import { fractureData, growthSites, soilProfile, compile, Corridor, outcrop, visibleIndices, elbeBed, sandstonePores, formation, formations, processOf, waterDistance, heightAt, slateFace, cliffLine, isPatch, checkPatch, createHeightfieldKernelAdapter, type CliffLineCache, type CliffLineOptions, type Input, type Patch } from 'geolojs'
+import { gorge, gorgeAnchors, gorgeMorph, type GorgeCache, type GorgeOptions, fractureData, growthSites, soilProfile, compile, Corridor, outcrop, visibleIndices, elbeBed, sandstonePores, formation, formations, processOf, waterDistance, heightAt, slateFace, cliffLine, isPatch, checkPatch, createHeightfieldKernelAdapter, type CliffLineCache, type CliffLineOptions, type Input, type Patch } from 'geolojs'
 import { soilMaterial, mesh,gravelTexture,gravelCoverage,gravelMaps } from 'geolojs/three'
-import { fractureTexture, stoneMaterial, weatherTexture, laminaTexture, sandstonePoreTexture } from 'geolojs/webgpu'
+import { gorgeMaterial, fractureTexture, stoneMaterial, weatherTexture, laminaTexture, sandstonePoreTexture } from 'geolojs/webgpu'
 import { GeologyWorker } from 'geolojs/client'
 import { surfaceTypes,surfaceData } from 'geolojs'
 import { surfaceMaps } from 'geolojs/webgpu'
+import {checkPatch,isPatch,createHeightfieldKernelAdapter,type Terrain} from 'geolojs'
+const terrainInput:Terrain={origin:[0,0],step:[1,1],rows:[[0,0],[0,0]]}
+if(isPatch(terrainInput))checkPatch(terrainInput)
+const heightfield=createHeightfieldKernelAdapter({
+  generateHeightfield:({width,height})=>({heights:new Float32Array(width*height)}),
+  computeHeightfieldNormals:(heights,width,height,cellSize)=>({normals:new Float32Array(width*height*3)}),
+  hydraulicErosion:(heights,width,height,options)=>heights
+})
+const chunk=heightfield.generateChunk({width:4,height:3,cellSize:1,seed:42})
+const eroded:Float32Array=heightfield.erode(chunk.heights,chunk.width,chunk.height,{iterations:2})
 const surface=surfaceMaps(surfaceData('gneiss',{size:128,seed:42}))
 stoneMaterial(surfaceTypes.gneiss.rock,{surface})
 surface.map.dispose();surface.normalRoughness.dispose()
@@ -40,6 +50,8 @@ const adapter=createHeightfieldKernelAdapter({
 })
 const chunk=adapter.generateChunk({width:4,height:4,cellSize:1})
 const ground:number=heightAt(patch,.2,.2)+chunk.heights[0]
+const bedding=formation({kind:'landform',form:'fold',erosion:.4})
+const talusControl=processOf('landform','talus')
 const tower=formation({kind:'hoodoo',form:'goblins',erosion:.7,count:3,lod:'mid'})
 tower.parts.forEach(part=>tower.indices.subarray(part.start,part.start+part.count))
 const [w,h,d]=formations.basalt.forms.organ??[1,ground,1]
@@ -60,6 +72,19 @@ const bankCache:CliffLineCache=new Map()
 const bank=cliffLine(bankOptions,bankCache)
 const bankWorker=new GeologyWorker(undefined,{reuse:true})
 bankWorker.cliffLine(bankOptions,3).then(line=>line?.changed)
+const river:GorgeOptions={material:'gohrisch',stations:[
+  {id:'first',center:[0,0,7],width:5,left:7,right:8,fall:'left'},
+  {id:'mid',center:[1,0,0],width:4,left:8,right:7,chock:true},
+  {id:'last',center:[1,0,-6],width:4,left:7,right:8}
+],levels:{first:'far'}}
+const gorgeCache:GorgeCache=new Map()
+const reach=gorge(river,gorgeCache).sections[0]
+gorgeAnchors(reach).map(site=>[site.key,site.vertex,site.side])
+reach.rock.ranges.map(r=>r.visible)
+reach.fracture?.pairs.slice()
+gorgeMorph(gorge({...river,levels:{first:'near'}}).sections[0],reach).normals
+gorgeMaterial('gohrisch',{weather:weatherTexture(64),fractures:fractureTexture(128)})
+bankWorker.gorge(river,4).then(result=>result?.sections[0].rock.rockPositions)
 bankWorker.cancel()
 const partings=fractureTexture(512)
 stoneMaterial('limestone',{fractures:partings})

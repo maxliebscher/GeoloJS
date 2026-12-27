@@ -14,6 +14,29 @@ export const cases={
     rosette:{label:'Rosette',title:'Basalt rosette',place:'after Hljóðaklettar, Iceland',note:'A curved cooling front left a fan of columns. Broken ends reveal the flow beneath.',eye:[4.1,2.55,13.2],aim:[-.48,2.39,0]},
     causeway:{label:'Causeway',title:'The causeway',place:'after Giant’s Causeway, Northern Ireland',note:'Cross joints break the columns into steps with shallow ball-and-socket faces.',eye:[-5.9,3.5,9.9],aim:[-.2,.62,-.2],water:.12}
   }},
+  landform:{name:'Landforms',process:'Erosion',ends:['Low','High'],forms:{
+    tafoni:{label:'Honeycomb',title:'Honeycomb sandstone',place:'Tafoni · sandstone outcrop',
+      note:'Small hollows grow together in the softer beds. Turn the rock to see how much of the roof survives.',
+      eye:[-3.85,2.38,8.32],aim:[-.15,1.5,.4]},
+    fold:{label:'Folded beds',title:'Folded beds',place:'Red sandstone · folded strata',
+      note:'Follow a pale band through the fold. Erosion cuts back the softer beds on both sides of the hinge.',
+      eye:[3.98,3.31,12.16],aim:[.12,2.16,.09]},
+    graniteTor:{label:'Granite tor',title:'Granite tor',place:'Jointed granite · Central Europe',
+      note:'Water reaches the corners from several sides. As they round off, a stack of broad granite blocks emerges.',
+      process:'Rounding',ends:['Blocky','Round'],eye:[-5.56,3.72,13.4],aim:[-.21,2.36,.1]},
+    talus:{label:'Scree fan',title:'Alpine scree fan',place:'Limestone headwall · Alps',
+      note:'Three gullies feed the slope below the cliff. Look for large blocks near the outer edge of the fan.',
+      process:'Debris',ends:['Little','Much'],eye:[-7.85,6.13,15.1],aim:[.22,2.11,-.94]},
+    pavement:{label:'Limestone',title:'Limestone pavement',place:'Karst · exposed bedding plane',
+      note:'Rainwater widens the cracks into deep slots. The raised blocks are called clints, the slots grikes.',
+      process:'Rain',ends:['Dry','Wet'],eye:[-5.73,6.8,7.99],aim:[0,.35,.2]},
+    mesa:{label:'Mesa',title:'Desert mesa',place:'Caprock · arid plateau',
+      note:'A hard cap protects a flat summit. As the face retreats along vertical joints, debris spreads around the base.',
+      eye:[-6.46,4.41,16.35],aim:[-.24,2.05,.17]},
+    seaStack:{label:'Sea stack',title:'Sea stack',place:'Basalt · tidal coast',
+      note:'Waves cut a notch above the waterline. Orbit the stack to see the broken ridge trailing into shallow water.',
+      process:'Waves',ends:['Calm','Rough'],eye:[5.55,3.63,15.46],aim:[-.54,3.02,-.25],water:.35}
+  }},
   arch:{name:'Natural arches',process:'Erosion',ends:['Narrow','Open'],forms:{
     gate:{label:'Rock gate',title:'Sandstone gate',place:'Elbe Sandstone Mountains · Central Europe',
       note:'A broad bed bridges the gap between two weathered piers. Look up inside the opening to see the underside of the roof.',
@@ -55,7 +78,8 @@ function terrain(kind,form) {
     const x=i*pitch-span/2,z=j*pitch-span/2,d=Math.hypot(x,z)
     // The sea arch stands in a flooded cove. Keep the rear bed submerged
     // too, so both feet sit below the water when viewed from behind.
-    if(form==='seaArch')return relief(x,z)-.06-.007*(x*x+z*z)
+    if(form==='seaArch'||form==='seaStack')return relief(x,z)-.06-.007*(x*x+z*z)
+    if(form==='talus')return relief(x,z)*.14
     // The other shore cases slope gently below the water in front.
     return relief(x,z)+(beach?-.085*(z-.4):0)+.008*Math.max(0,d-8)**2*(z<0?1:beach?-.4:.35)
   }))}
@@ -128,8 +152,30 @@ export function cabinetPlan({kind,variant:form,lod,seed,process}) {
       pieces.push({id:'drum-'+k,kind:'drum',rock,x,z,yaw:r()*3.1,tilt:(r()-.5)*.3,size:[d*(.9+1.6*r()),d,d*.96],embed:d*.2,age:.5+.4*r(),detailCap:k>7?'mid':undefined})
     }
   }
-  const apron={arch:[6.75,2.1],basalt:[3.9,1.9],concretion:[3.3,1.5],hoodoo:[3.6,1.9],tsingy:[4,2.9],tufa:[2.8,1.2]}[kind]
-  const count={arch:86,basalt:120,concretion:46,hoodoo:88,tsingy:64,tufa:40}[kind]
+  const [width,,depth]=type.forms[form]
+  if(kind==='landform'&&form!=='seaStack'&&form!=='talus'){
+    // A block leaves siblings on the same side of the outcrop. Keep
+    // clusters anchored while dragging the erosion slider.
+    const fragments=stream(seed,form,'edge groups')
+    for(let i=0;i<5;i++){
+      const u=(i+.18+.56*fragments())/5-.5
+      const x=u*width*1.09,z=depth*(.51-.15*Math.abs(u)+.129*fragments())
+      const d=(.37+fragments()**2*.72)*(form==='pavement'?.67:1)
+      for(let j=0;j<6;j++){
+        const a=fragments()*6.28,dist=j===0?0:d*(.61+fragments()**1.7)
+        const length=d*(j===0?1:.075+.314*fragments())
+        const X=x+Math.sin(a)*dist,Z=z+Math.cos(a)*dist
+        if(pieces.some(q=>Math.hypot(q.x-X,q.z-Z)<.48*(length+q.size[0])))continue
+        const slab=form==='fold'||form==='tafoni'
+        pieces.push({id:'group-'+i+'-'+j,kind:slab?'slab':form==='graniteTor'?'boulder':'talus',rock,
+          x:X,z:Z,source:[x,1.22+.42*fragments(),z-.69],yaw:a,tilt:(.5-fragments())*.68,
+          size:[length,(slab?.21:.44)*length,length*(.55+.33*fragments())],
+          embed:length*.083,age:.31+fragments()*.53,weathering:slab?.17:.54,detailCap:'far'})
+      }
+    }
+  }
+  const apron={landform:[width*.52,depth*.44],arch:[6.75,2.1],basalt:[3.9,1.9],concretion:[3.3,1.5],hoodoo:[3.6,1.9],tsingy:[4,2.9],tufa:[2.8,1.2]}[kind]
+  const count={landform:form==='talus'?24:form==='seaStack'?0:39,arch:86,basalt:120,concretion:46,hoodoo:88,tsingy:64,tufa:40}[kind]
   for(const [k,s] of scatter({id:'talus',area:[[-apron[0],apron[1]*.55],[apron[0],apron[1]*.55],[apron[0]*1.1,apron[1]+1.7],[-apron[0]*1.1,apron[1]+1.7]],count,
     kind:kind==='concretion'?'pebble':'talus',diameter:[.05,kind==='hoodoo'?.34:.27],settings:{age:.5,weathering:.3,transport:kind==='concretion'?.8:0}},{seed,rock,terrain:ground}).entries())
     if((kind!=='arch'||Math.abs(s.x)>1.21)&&!pieces.some(p=>Math.hypot(p.x-s.x,p.z-s.z)<.35))pieces.push({...s,rock,pigment:kind==='hoodoo'?{spires:[[1.12,.78,.58],[1.4,1.3,1.15]],goblins:[[.88,.52,.38]],chimneys:[[1.4,1.4,1.42],[.6,.62,.66]],mushroom:[[1.6,1.85,2.1]]}[form].at(k%2&&-1):undefined,embed:s.size[1]*.3,detailCap:k%4?'far':'mid'})
@@ -157,6 +203,7 @@ export function archTour(variant,eye,target){
 // Quiet graybox: contour lines at 10 cm and a survey pole with 20 cm bands.
 export function cabinetStage(plan,{kind,variant},weather,result,camera) {
   const {objects,cells}=result
+  const coast=variant==='seaArch'||variant==='seaStack'
   const group=new T.Group(),{water}=cases[kind].forms[variant],g=plan.terrain
   const n=g.rows.length,p=[],i=[]
   for(let j=0;j<n;j++)for(let k=0;k<n;k++) {
@@ -177,23 +224,25 @@ export function cabinetStage(plan,{kind,variant},weather,result,camera) {
   mat.colorNode=tone.mul(damp.mul(-.5).add(1)).mul(shade.mul(.72).add(.28))
   mat.aoNode=shade.mul(.56).add(.44)
   mat.addEventListener('dispose',()=>contacts.dispose())
-  mat.roughnessNode=mix(float(.96),float(variant==='seaArch'?.94:.4),damp)
+  mat.roughnessNode=mix(float(.96),float(coast?.94:.4),damp)
   // The floor dissolves into the horizon instead of ending at an edge.
   mat.transparent=true
   mat.opacityNode=smoothstep(10.5,14.6,distance).oneMinus()
   const floor=new T.Mesh(geo,mat)
   floor.receiveShadow=true;floor.name='Cabinet floor'
   group.add(floor,studySky())
-  if(kind==='arch'){
+  if(kind==='arch'||kind==='landform'){
     const {colliders,contactFootprints,material}=objects.find(o=>o.id===variant)
-    group.userData.arch={units:'m',seed:plan.seed,lod:plan.lod,formation:plan.formations[0],material,colliders,contactFootprints}
+    group.userData[kind]={units:'m',seed:plan.seed,lod:plan.lod,formation:plan.formations[0],material,colliders,contactFootprints}
+  }
+  if(kind==='arch'){
     const growth=archGrowth(plan,result)
     if(growth){
       if(variant==='seaArch')growth.layers.set(1)
       group.add(growth)
     }
   }
-  if(variant==='seaArch'){
+  if(coast){
     floor.layers.set(1)
     for(const cell of cells)if(cell.ranges)group.add(reflectedBank(cell,true))
     const flow=new Float32Array(n*n*2)
@@ -225,7 +274,7 @@ export function cabinetStage(plan,{kind,variant},weather,result,camera) {
   for(let k=0;k<pole.attributes.position.count;k++)c.push(1,1,1)
   pole.setAttribute('color',new T.Float32BufferAttribute(c,3))
   const bands=new T.MeshStandardNodeMaterial({roughness:.6})
-  const [x,z]={arch:variant==='bridge'?[6.96,2.73]:variant==='seaArch'?[-6.99,2.17]:[-6.32,2.93],basalt:[4.75,1.55],concretion:[3.05,-1.4],hoodoo:[4.3,1.5],tsingy:[4.95,1],tufa:variant==='pillar'?[2.88,.5]:[2.9,-.9]}[kind]
+  const [x,z]={landform:[formations[kind].forms[variant][0]*.57,1.05],arch:variant==='bridge'?[6.96,2.73]:variant==='seaArch'?[-6.99,2.17]:[-6.32,2.93],basalt:[4.75,1.55],concretion:[3.05,-1.4],hoodoo:[4.3,1.5],tsingy:[4.95,1],tufa:variant==='pillar'?[2.88,.5]:[2.9,-.9]}[kind]
   const y=heightAt(g,x,z)
   bands.colorNode=mix(vec3(.72,.7,.65),vec3(.52,.05,.025),positionWorld.y.sub(y).div(.4).fract().step(.5))
   const staff=new T.Mesh(pole,bands)

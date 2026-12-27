@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {examples,exampleIndex,selection,highlightCount} from '../demo/examples.js'
+import {examples,exampleIndex,selection,highlightCount,randomStudies} from '../demo/examples.js'
 import {bankPlan} from '../demo/banks.js'
 import {readStudy,studyURL} from '../demo/study-url.js'
 
@@ -23,6 +23,7 @@ test('Sharing restores choices under a project path and preserves unrelated flag
   for(const query of [
     'kind=basalt&variant=causeway&process=0&seed=0',
     'kind=arch&variant=seaArch&process=.89&seed=1&lod=mid',
+    'kind=landform&variant=tafoni&process=.47&seed=300&lod=far',
     'bank=chalk&erosion=10&water=90&edits=1.-135.42_5.50.-180&trees=on',
     'preset=riverTerrace&profile=full&lod=mid',
     'view=soil&bank=slate&trees=off&edits=2.0.10',
@@ -75,4 +76,45 @@ test('Station links use centimetres, preserve untouched anchors and ignore out-o
   assert.equal(read('preset=forestBrownEarth').view,'soil')
   assert.equal(read('bank=chalk&water=999&erosion=-1').water,100)
   assert.equal(read('bank=slate&erosion=-1').erosion,0)
+})
+
+test('Gorge links preserve the walk, collapse state and original station preset',()=>{
+  const state=read('gorge=alpine&collapse=intact&walk=32.4')
+  assert.equal(state.view,'gorge')
+  assert.equal(state.collapse,'intact')
+  assert.equal(state.gorge,'alpine')
+  assert.equal(state.walk,32.4)
+  assert.deepEqual(readStudy(studyURL(base,state).searchParams),state)
+  assert.equal(read('gorge=slot&walk=104').walk,100)
+  assert.equal(read('gorge=missing&collapse=never').gorge,'saxony')
+})
+
+test('Random visits all examples once, changes the seed and restores the chosen scene from its URL',()=>{
+  let x=233
+  for(const draw of [()=>0,()=>.999999,()=>((x=Math.imul(x,1664525)+1013904223)>>>0)/4294967296]){
+    const pick=randomStudies(draw)
+    let state=read('gorge=slot&walk=51&seed=1&lod=mid&bank=slate&edits=2.40.-50')
+    for(let b=0;b<2;b++){
+      const visited=new Set()
+      for(let j=0;j<examples.length;j++){
+        const next={...state,...pick(state)}
+        const i=exampleIndex(next)
+        assert.ok(i>=0)
+        assert.notEqual(i,exampleIndex(state))
+        assert.ok(!visited.has(i))
+        assert.notEqual(next.seed,state.seed)
+        assert.equal(next.lod,'mid')
+        if(next.view==='bank')assert.equal(next.edits,'')
+        assert.deepEqual(readStudy(studyURL(base,next).searchParams),next)
+        state=next
+        visited.add(i)
+      }
+    }
+  }
+  const pick=randomStudies(()=>.2,{raw:true})
+  const state=read('view=stones&raw')
+  for(let i=0;i<examples.length;i++){
+    Object.assign(state,pick(state))
+    assert.ok(!examples[exampleIndex(state)].patch.surface)
+  }
 })

@@ -28,10 +28,14 @@ export { clamp, mix };
 export function createNoise(seed) { return noiseLattice(seed, 0); }
 export function createRockNoise(seed) { return noiseLattice(seed, .5); }
 
-function noiseLattice(seed, offset) {
+// The original lattice remains bit-identical for published generators.
+// A long traverse needs independent samples along Z as well as X and Y.
+export function createVolumeNoise(seed) { return noiseLattice(seed, .5, 1597334677); }
+
+function noiseLattice(seed, offset, zPrime = 2147483647) {
   const S = (Math.floor(seed) || 1) >>> 0;
   function hash3i(x, y, z) {
-    let h = (x * 374761393 + y * 668265263 + z * 2147483647 + S * 144665) >>> 0;
+    let h = (x * 374761393 + y * 668265263 + z * zPrime + S * 144665) >>> 0;
     h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0;
     h ^= h >>> 16;
     return h / 4294967296 + offset;

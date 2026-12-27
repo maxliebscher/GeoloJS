@@ -1,6 +1,6 @@
 # GeoloJS guide
 
-[Stone surfaces](#stone-surfaces) · [Strange formations](#strange-formations) · [Banks and cuts](#banks-and-cuts) · [Soil profiles](#soil-profiles) · [Slate along a line](#slate-along-a-line) · [One plan, three resolutions](#one-plan-three-resolutions) · [Gohrisch weathering](#gohrisch-weathering) · [A matching break](#a-matching-break) · [Closed rock and game rendering](#closed-rock-and-game-rendering) · [Ground and contacts](#ground-and-contacts) · [Streams and moisture](#streams-and-moisture) · [Road interface](#road-interface) · [Three.js and workers](#threejs-and-workers) · [Reproducible checks](#reproducible-checks)
+[Stone surfaces](#stone-surfaces) · [Strange formations](#strange-formations) · [Landforms](#landforms) · [Gorges and rockfall](#gorges-and-rockfall) · [Banks and cuts](#banks-and-cuts) · [Soil profiles](#soil-profiles) · [Slate along a line](#slate-along-a-line) · [One plan, three resolutions](#one-plan-three-resolutions) · [Gohrisch weathering](#gohrisch-weathering) · [A matching break](#a-matching-break) · [Closed rock and game rendering](#closed-rock-and-game-rendering) · [Ground and contacts](#ground-and-contacts) · [Streams and moisture](#streams-and-moisture) · [Road interface](#road-interface) · [Three.js and workers](#threejs-and-workers) · [Reproducible checks](#reproducible-checks)
 
 ## Stone surfaces
 
@@ -65,6 +65,13 @@ const blade = formation({ kind: 'tsingy', form: 'blade', lod: 'near' })
 | `arch` / gohrisch | `gate` | `erosion` | 24,768 / 6,240 / 1,584 |
 | `arch` / sandstone | `bridge` | `erosion` | 24,768 / 6,240 / 1,584 |
 | `arch` / limestone | `seaArch` | `erosion` | 24,768 / 6,240 / 1,584 |
+| `landform` / sandstone | `tafoni` | `erosion` | 34,304 / 16,416 / 6,656 |
+| | `fold` | | 34,304 / 16,416 / 6,656 |
+| `landform` / granite | `graniteTor` | `erosion` | 17,472 / 6,048 / 2,352 |
+| `landform` / limestone | `talus` | `erosion` | 28,040 / 12,710 / 6,044 |
+| `landform` / karst | `pavement` | `erosion` | 32,184 / 14,000 / 3,880 |
+| `landform` / badland | `mesa` | `erosion` | 15,040 / 6,912 / 3,200 |
+| `landform` / basalt | `seaStack` | `erosion` | 21,760 / 11,880 / 6,160 |
 | `basalt` / basalt | `organ` | `cooling` | 27,852 / 13,368 / 6,812 |
 | | `rosette` | | 25,118 / 7,484 / 3,816 |
 | | `causeway` | | 28,684 / 7,818 / 4,340 |
@@ -88,9 +95,25 @@ The counts are for seed 42. Fast cooling makes more and slimmer columns and can 
 - `compile` returns `colliders`, convex prisms with an XZ `footprint`, `bottom` and `top`. An arch has 16 prisms. Other formations have one per part. The prisms leave the tsingy passage free for a body of 0.3 m radius. They enclose undercuts, so use the mesh where a player should stand below a mushroom cap.
 - `formations` lists the kinds, forms, default sizes and process values. `processOf(kind, form)` names the control. `columnWidth(cooling)` gives the mean column width in metres.
 - Formations stand in the ground by `root` metres, 0.7 by default. Concretions and tufa lie loose and settle like other stones. Set `loose` to choose.
-- Each formation dimension must be positive and at most 32 m. The widest standard size is the 13.6 m desert arch.
+- Each formation dimension must be positive and at most 32 m. The widest standard size is the 14 m mesa.
 - For a tufa cascade, use `restOn` to place a `ledge` across supporting pieces. Use `loose: false` and an `embed` for upright pillars. Pockets darken the vertex colors. The material uses the `weather` map to resolve fine pores.
 - `kind: 'drum'` on a piece makes a broken column segment. Set `pigment: [r, g, b]` on a piece to tint talus like its parent formation.
+
+## Landforms
+
+```js
+import { formation, compile } from 'geolojs'
+
+const options = { kind: 'landform', form: 'seaStack', seed: 42, id: 'cape', erosion: .67 }
+const shape = formation({ ...options, lod: 'mid' })
+const site = compile({ formations: [{ ...options, yaw: .45, mask: true }] })
+const { peak, contactFootprints, colliders } = site.objects[0]
+```
+
+- `shape.positions` is the deformed rock. For `fold` and `tafoni`, sample the bedding at `shape.rockPositions`. The two sides of the fold share one set of beds. Cavities have a thickness limit, so opposing pockets retain an intact core.
+- The demo labels `erosion` by its effect. It rounds a granite tor, widens grikes on limestone, changes the volume of scree or cuts a deeper wave notch. The values describe artistic stages, with no assumed age in years.
+- Keep the same seed, ID, size and erosion when changing detail. The highest point is shared across tiers. The scree fan includes the headwall, an apron, larger pieces resting on its triangles and fine chips at closer range. Use `talusFan` separately to scatter material on an existing slope.
+- The broad footprint spans the entire formation. Stamp terrain with `contactFootprints` to leave gaps between the grounded parts. Each collider is a convex prism. For a character crossing a fine slot or the top of a fan, query the triangles. The GLB download includes the formation settings, material, contact hulls and colliders in `extras.geolojs` on the exported group. Water and the scale pole stay in the demo.
 
 ## Natural arches
 
@@ -120,6 +143,75 @@ For a single gate, `compile` returns the following rock buffers. Each time is th
 | Far | 9.0 ms | 1,584 | 47,616 | 1 |
 
 In the demo, **Tour** passes through the opening and around the far side. **Download 3D** includes the rock and fallen stones with vertex colors. The group node stores `extras.geolojs` with the recipe, material, collider prisms and contact outlines in metres. The vegetation, studio floor, water, scale pole and shader detail stay in the demo.
+
+## Gorges and rockfall
+
+The [three study sites](../demo/gorges.js) are invented reaches. The Saxon site takes its scalloped hollows, worn ledges and dark surface crust from observations of Elbe sandstone near Gohrisch. The Alpine site borrows the narrow throat and inclined limestone beds of the [Breitachklamm](https://www.lfu.bayern.de/geologie/bayerns_schoenste_geotope/31/index.htm). The third site is a dry red sandstone wash. No private scan mesh or image is needed to generate them.
+
+```js
+import { gorge } from 'geolojs'
+
+const channel = {
+  seed: 42, material: 'gohrisch', lod: 'far', scree: 6,
+  stations: [
+    { id: 'toe', center: [0, 0, 6], width: 6, left: 7, right: 7, fall: 'left' },
+    { id: 'gap', center: [1, 0, 0], width: 5, left: 8, right: 7, chock: true },
+    { id: 'run', center: [0, -0.1, -6], width: 5, left: 8, right: 8, recess: 'left' },
+    { id: 'end', center: [-1, -0.2, -12], width: 6, left: 6, right: 7 }
+  ]
+}
+const cache = new Map()
+const first = gorge(channel, cache)
+const next = gorge({ ...channel, levels: { gap: 'near' } }, cache)
+console.log(next.changed) // ['gap']
+const windowed = gorge({ ...channel, active: ['gap', 'run'] }, cache)
+console.log(windowed.removed) // ['toe']
+```
+
+All input distances are metres in a local Y-up frame. A station gives the channel datum, nominal width and two rises. Left and right follow travel from the first station to the last. Rock overhangs change the clear width. Use distinct IDs and modest turns. The generator rejects a locally folded sweep. Avoid crossings between distant branches of the path. Six to eight metres per reach with cuts four to seven metres wide are useful starting dimensions.
+
+Each starting station names the outgoing interval. Set `fall` to a side to split off a panel, `recess` to a side for linked erosion hollows, or `chock: true` to wedge a block overhead. Leave enough room for both the stone and the passage. On a constrained span the solver can reject a placement. Choose `material` from `gohrisch`, `limestone` and `sandstone`. Add up to 96 loose stones per interval with `scree`. Each piece reserves space inside the station cuts and keeps clear of the landing. The sampler reduces fragment sizes in crowded reaches. If the requested density cannot fit, choose fewer pieces or widen the channel. Use `rockfall: false` to restore the panels without moving the scree. The two states describe a rigid detachment and a resting pose. The viewer's **After** button replays a short, illustrative arc between them. The viewer updates the contact shadow and the reflection during flight. No forces or impacts are simulated. The GLB always uses the selected stable state, even halfway through playback.
+
+### Using a reach
+
+- `section.rock` is one indexed batch of independent, closed solids. The first ranges are the left and right walls. A range uses global vertex indices. Its `start`, `count`, `front` and `visible` are index counts. Render the first `visible` indices of each range if terrain hides the backs and ends. Keep the full buffer for solid queries and free-standing exports.
+- `section.bed` is an open, upward-facing terrain patch. The channel in `section.line` repeats X, Y, Z and nominal half width. Supply your own water, physics and surroundings. A dry site can ignore the water datum.
+- `section.placements` reports the fallen block, wedged stone and loose debris. Supports are triangle contacts, including edge intersections. A null support base means the bed. The fallen panel embeds by 85 mm in the deposit. The wedged block has a left and right bearing with Float32 rounding allowance. Use the actual wall faces for narrow-phase queries.
+- `gorgeAnchors(section)` returns attachment sites for roots or other details on weathered walls. The key and position survive a tier change. Use `vertex` and `normal` from the current tier. Choose sites by their upward normal, moisture and cover. Keep the chosen keys while the wall refines.
+- `section.fracture.pairs` alternates wall and block vertex indices. Look up both in `rock.rockPositions` to reconstruct the shared surface. The block's `positions` hold its resting pose. The source coordinates keep the grain on the displaced block.
+- The four normalized bytes of `masks` encode soil, wetness, fracture and cover. `visibility` and `exposure` separate shaded and fresh surfaces. `geometry(rock)` in `geolojs/three` sets the attributes for `gorgeMaterial(material, options)` in `geolojs/webgpu`. Pass caller-owned repeating weather, fracture and pore maps as needed. Only enable `waterDistance` if you also provide signed distances to your water surface.
+
+### Streaming a bend
+
+Use one map per independent channel. The result always includes all selected sections in station order. `active` limits the resident set, `levels` overrides individual tiers, and `changed` and `removed` identify buffers to replace or release. A station edit can affect its neighbours' tangents. A tier change leaves other sections and their buffers intact. Within the changed reach the compiler reuses the bed, the channel line and the resting poses of the loose stones. Do not mutate or transfer away the arrays held by your cache. A rejected edit leaves previous results valid.
+
+```js
+import { GeologyWorker } from 'geolojs/client'
+
+const worker = new GeologyWorker(undefined, { reuse: true })
+const current = await worker.gorge(channel, 1)
+const refined = await worker.gorge({ ...channel, levels: { gap: 'near' } }, 2)
+if (refined) console.log(refined.changed, refined.metrics)
+worker.cancel() // when leaving the site
+```
+
+For a gradual switch, use `gorgeMorph(fine, coarse)` on two tiers of the same unedited section. The returned mesh has fine indices with samples projected onto the coarser rock. Interpolate positions, source coordinates, normals and shading attributes towards `fine.rock`, or reverse that interpolation before drawing the coarse indices. The reference viewer takes half a second and only allocates interpolation buffers for transitioning reaches. Your host supplies the clock.
+
+Keep one request in flight for incremental reuse. Superseding a running job cancels it, discards the worker cache and resolves the cancelled request to `null`. Ignore null results. Successive completed requests transfer only changed sections. Revisions must be safe integers.
+
+Run `npm run benchmark:gorge` to measure complete CPU builds and a one-reach edit. It reports the median of five builds, unique typed-array bytes, complete triangles and one rock plus one bed draw per reach before culling.
+
+For the 12 reaches of the Saxon example at seed 42, a uniform tier gives these budgets. The last column counts the parts of the rock that face the channel, including rims and loose blocks. The complete figure includes the channel bed and concealed returns.
+
+| Tier | CPU median | Array bytes | Complete triangles | Draws | Exposed rock triangles |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Near | 431.6 ms | 4,423,286 | 148,536 | 24 | 125,448 |
+| Mid | 197.9 ms | 1,983,023 | 65,698 | 24 | 44,754 |
+| Far | 147.3 ms | 1,310,741 | 42,926 | 24 | 23,054 |
+
+These are synchronous generation times on a shared Windows laptop running Node.js. Alternating one reach between near and mid took a median 22.3 ms in the same run. Use the worker to keep that work off the render thread.
+
+The viewer starts with 45,486 exposed rock triangles at high detail. It combines the bed in one batch, culls distant reaches and refines the walls around the camera. Gravel, plants, reflections and water use separate draws.
 
 ## Banks and cuts
 
@@ -315,7 +407,7 @@ The water reflects a coarse bank and the surroundings through a reduced planar v
 
 Supply `terrain: { origin: [x,z], step: [dx,dz], rows }` with positive spacing and rectangular rows in increasing Z, each row in increasing X. The surface splits each cell along the upper-right to lower-left diagonal in array order. Samples clamp to the grid edge. Omit the grid for level ground.
 
-If your terrain is an irregular mesh, pass its own triangles instead: `terrain: { positions, indices }`, Y up, with one height per XZ position. Stones then rest on the faces you draw, including any ridge between their vertices. Typed arrays pass through the worker. Each object reports `coverage`, the share of its footprint above supplied triangles. Below 1 the stone reaches past the border or over a hole, so send a wider patch. `heightAt` returns NaN there, and a stone with no ground at all raises a range error.
+For an irregular surface, pass the terrain mesh as `terrain: { positions, indices }`, Y up, with one height per XZ position. Stones then rest on the faces you draw, including any ridge between their vertices. Typed arrays pass through the worker. Treat each triangle patch as immutable. To change it, pass a new patch object and replace the changed arrays. The terrain index and road cache use object identity. Each object reports `coverage`, the share of its footprint above supplied triangles. Below 1 the stone reaches past the border or over a hole, so send a wider patch. `heightAt` returns NaN there, and a stone with no ground at all raises a range error.
 
 Loose pieces settle vertically. The solver tests projected facet intersections, including edge crossings. `embed` controls terrain penetration in metres. Use `restOn: ['left','right']` after defining earlier supports. A capstone without an explicit tilt searches for a two-contact angle around its transverse axis. A slab resting on one previous piece searches for an angle touching both the piece and the ground. Place supports along its local X axis. Inspect the returned contacts if a span is unreachable. This is a geometric placement solver. It does not simulate friction, tipping or arbitrary rigid-body collisions. Explicit pieces may overlap unless the host specifies their support relationships or keeps them apart.
 
@@ -398,7 +490,7 @@ The fan extends from its origin towards positive Z at zero yaw. A height grid st
 
 Use a stable ID for each independently editable section. Pass either a line or an `area` polygon and optionally an array of `exclude` polygons. Density is bounded by available space; an explicit `count` is limited to 10,000 pieces per section. Exclusions reserve the full piece radius. Lining stations specify the finished toe and crest, ordered with the exposed face to the left of the path in XZ. Supply matching end profiles at adjacent cuts. The road system owns alignment, width, profiles, slopes, drainage, compaction, intersections and exclusions. KonstruktJS owns placed masonry and paving.
 
-`update` returns changed IDs, removed IDs and a map of per-section results. Unchanged sections retain buffer identity. Section changes, nearby exclusion changes and local grid edits invalidate their affected batches. Replacements are staged before publication. Dispose old GPU resources in the host when replacing an entry. Use separate Corridor instances for independently streamed regions.
+`update` returns changed IDs, removed IDs and a map of per-section results. Unchanged sections retain buffer identity. A revision-only update refreshes the revision in the returned batch without modifying previous results. Use `compile` once for site-wide stones and formations. A corridor builds only the sections and their linings. Section changes, nearby exclusion changes and local grid edits invalidate their affected batches. Replacements are staged before publication. Dispose old GPU resources in the host when replacing an entry. Use separate Corridor instances for independently streamed regions.
 
 Set `metresPerPixel` from the host camera. Smaller loose pieces become `fines` records with position, diameter, projected area, material and color. The optional `gravelTexture(fines, { rock, tile, resolution })` adapter creates a repeating mipmapped texture for the receiving surface. Match UVs to the tile size in metres. Use `gravelCoverage(fines, { origin: [0,0], span: [8,4], resolution: [512,256], rock })` for a single-channel mask at the original locations. Each grain contributes the area of its overlap with each texel, using an equal-area square. Coverage saturates at one. Use the same input near a tile edge on both sides. The caller owns memory limits, texture reuse and disposal.
 

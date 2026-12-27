@@ -86,7 +86,7 @@ export function ledges(result,id='cliff',options={}) {
   return growthSites(shape,{spacing:.19,minY:.23,triangles:part.growth,...options})
 }
 
-export function woodland(seed,height,river,trail,result,bank,lod='near') {
+export function woodland(seed,height,river,trail,result,bank,lod='near',rimSites=null) {
   const far=bank&&lod==='far',mid=bank&&lod==='mid'
   const r=stream(seed,'ravine','trees'),wood=buffers(),foliage=buffers(),ferns=buffers()
   const V=T.Vector3,up=new V(0,1,0),group=new T.Group()
@@ -121,7 +121,8 @@ export function woodland(seed,height,river,trail,result,bank,lod='near') {
     }
   }
   const trees=[]
-  if(bank){
+  if(rimSites)trees.push(...rimSites.map(s=>[s.x,s.z,s.y]))
+  else if(bank){
     // Leave occasional windows above the bank. Every tree is rooted on
     // the same sampled crest or on the shoulder behind it.
     for(const [x,back] of [[-10.2,1.3],[-8.6,.69],[-6.84,1.65],[-4.8,2.4],[2.43,1.23],[4.3,.76],[7.18,1.13],[8.95,2.44],[10.13,.97]])
@@ -131,11 +132,11 @@ export function woodland(seed,height,river,trail,result,bank,lod='near') {
     const x=(r()-.5)*53,z=-3.1-r()*19
     trees.push([x,z])
   }
-  if(!bank)for(let n=0;n<44;n++)trees.push([(n%2?1:-1)*(13.5+r()*8),-3+r()*6])
-  for(const [i,[x,z]] of trees.entries()){
+  if(!bank&&!rimSites)for(let n=0;n<44;n++)trees.push([(n%2?1:-1)*(13.5+r()*8),-3+r()*6])
+  for(const [i,[x,z,elevation]] of trees.entries()){
     const retained=i<9||(!far&&!mid)||(far?i%4===0:i%2===0)
-    const near=Math.abs(x)<10&&z>-8
-    const Y=height(x,z)-.35, H=bank?3.7+r()*5.28:4.2+r()*8.8
+    const near=!rimSites&&Math.abs(x)<10&&z>-8
+    const Y=(elevation??height(x,z))-.35, H=rimSites?3.4+r()*4.83:bank?3.7+r()*5.28:4.2+r()*8.8
     const radius=H*(.011+.017*r()),leanX=(r()-.5)*1.25,leanZ=(r()-.5)*1.5
     const bark=new T.Color(0x443329).multiplyScalar(.49+r()*.87)
     const green=new T.Color().setHSL(.175+r()*.076,.34+r()*.34,.118+r()*.156)
@@ -166,7 +167,7 @@ export function woodland(seed,height,river,trail,result,bank,lod='near') {
     }
   }
   // Bracken at the rock toe and along the high-water mark.
-  for(let j=0;j<(far?0:mid?25:bank?50:235);j++){
+  for(let j=0;j<(rimSites||far?0:mid?25:bank?50:235);j++){
     const x=(r()-.5)*(bank?23:17),z=bank?bank(x)-.045-r()*.49:1.2+r()*5.45
     if(!bank&&(Math.abs(z-river(x))<1.06||Math.abs(z-trail(x))<.8))continue
     const size=bank?.12+.39*r()**2:.16+.64*r()**2
@@ -191,7 +192,7 @@ export function woodland(seed,height,river,trail,result,bank,lod='near') {
     }
   }
   const hedge=stream(seed,'ravine','understory')
-  for(let j=0;j<(far?39:mid?72:bank?113:390);j++){
+  for(let j=0;j<(rimSites?0:far?39:mid?72:bank?113:390);j++){
     const x=(hedge()-.5)*(bank?23.6:34),z=bank?bank(x)-.1-hedge()**1.5*4:-8+hedge()*11
     if(!bank&&Math.abs(x)<6.25&&z>-2.25)continue
     const o=new V(x,height(x,z)-.06,z),span=.24+hedge()**2*1.18
