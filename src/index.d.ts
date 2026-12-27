@@ -259,32 +259,6 @@ export interface CliffLine {
 export type CliffLineCache=Map<string,unknown>
 export function cliffLine(options:CliffLineOptions,cache?:CliffLineCache):CliffLine
 
-export function isPatch(grid:Terrain|null|undefined):grid is Patch
-export function checkPatch(patch:Patch):void
-
-export interface HeightfieldChunkOptions {
-  width?:number
-  height?:number
-  cellSize?:number
-  [key:string]:unknown
-}
-export interface HeightfieldChunk {
-  heights:Float32Array
-  normals:Float32Array
-  width:number
-  height:number
-}
-export interface HeightfieldKernels {
-  generateHeightfield(options:HeightfieldChunkOptions & {width:number;height:number;cellSize:number}):Float32Array|{heights:ArrayLike<number>}|ArrayLike<number>
-  computeHeightfieldNormals(heights:Float32Array,width:number,height:number,cellSize:number):Float32Array|{normals:ArrayLike<number>}|ArrayLike<number>
-  hydraulicErosion?(heights:Float32Array,width:number,height:number,opts?:Record<string,unknown>):unknown
-}
-export interface HeightfieldKernelAdapter {
-  generateChunk(options?:HeightfieldChunkOptions):HeightfieldChunk
-  erode(heights:Float32Array,width:number,height:number,opts?:Record<string,unknown>):Float32Array
-}
-export function createHeightfieldKernelAdapter(kernels:HeightfieldKernels):HeightfieldKernelAdapter
-
 export type GorgeMaterial='gohrisch'|'limestone'|'sandstone'
 export interface GorgeStation {
   id:string

@@ -1,4 +1,4 @@
-import { gorge, gorgeAnchors, gorgeMorph, type GorgeCache, type GorgeOptions, fractureData, growthSites, soilProfile, compile, Corridor, outcrop, visibleIndices, elbeBed, sandstonePores, formation, formations, processOf, waterDistance, heightAt, slateFace, cliffLine, isPatch, checkPatch, createHeightfieldKernelAdapter, type CliffLineCache, type CliffLineOptions, type Input, type Patch } from 'geolojs'
+import { gorge, gorgeAnchors, gorgeMorph, type GorgeCache, type GorgeOptions, fractureData, growthSites, soilProfile, compile, Corridor, outcrop, visibleIndices, elbeBed, sandstonePores, formation, formations, processOf, waterDistance, heightAt, slateFace, cliffLine, type CliffLineCache, type CliffLineOptions, type Input, type Patch } from 'geolojs'
 import { soilMaterial, mesh,gravelTexture,gravelCoverage,gravelMaps } from 'geolojs/three'
 import { gorgeMaterial, fractureTexture, stoneMaterial, weatherTexture, laminaTexture, sandstonePoreTexture } from 'geolojs/webgpu'
 import { GeologyWorker } from 'geolojs/client'
@@ -43,13 +43,7 @@ for (const cell of detail.cells) {
   mesh(cell,stoneMaterial(cell.material,{weather,joints:!!cell.joints,sourceCoordinates:!!cell.rockPositions,occlusion:!!cell.visibility}))
 }
 const patch:Patch={positions:new Float32Array(9),indices:new Uint32Array([0,1,2])}
-if (isPatch(patch)) checkPatch(patch)
-const adapter=createHeightfieldKernelAdapter({
-  generateHeightfield:({width,height})=>new Float32Array(width*height),
-  computeHeightfieldNormals:(_h,w,ht)=>new Float32Array(w*ht*3)
-})
-const chunk=adapter.generateChunk({width:4,height:4,cellSize:1})
-const ground:number=heightAt(patch,.2,.2)+chunk.heights[0]
+const ground:number=heightAt(patch,.2,.2)
 const bedding=formation({kind:'landform',form:'fold',erosion:.4})
 const talusControl=processOf('landform','talus')
 const tower=formation({kind:'hoodoo',form:'goblins',erosion:.7,count:3,lod:'mid'})
