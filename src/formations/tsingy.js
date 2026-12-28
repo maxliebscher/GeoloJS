@@ -95,13 +95,18 @@ export function tsingy({seed,id,level,form,size:[W,H,D],rain,root}) {
   const single=form==='blade',corridor=form==='corridor'
   const pitch=single?Math.min(W,D)*.8:lerp(1.3,1,rain),grike=lerp(.045,.15,rain)
   // The passage is a hard boundary for both networks. It stays walkable.
-  const half=corridor?.55:0
+  // Keep enough room on each side for a blade when the footprint is tight.
+  const half=corridor?Math.min(.55,Math.max(0,D/2-Math.max(pitch*1.1,.45))):0
   const ellipse=(z0,z1)=>{
     const out=[]
-    for(let k=0;k<24;k++){const a=k/24*2*Math.PI;out.push([Math.cos(a)*W/2,clamp(Math.sin(a)*D/2,z0,z1)])}
-    return out.filter(([x,z],k)=>{const q=out[(k+23)%24];return Math.hypot(x-q[0],z-q[1])>1e-6})
+    for(let k=0;k<24;k++){
+      const a=k/24*2*Math.PI,z=Math.sin(a)*D/2
+      if(z<z0-1e-6||z>z1+1e-6)continue
+      out.push([Math.cos(a)*W/2,clamp(z,z0,z1)])
+    }
+    return out.filter(([x,z],k)=>{const q=out[(k+out.length-1)%out.length];return Math.hypot(x-q[0],z-q[1])>1e-6})
   }
-  const areas=corridor?[ellipse(half,D),ellipse(-D,-half)]:[ellipse(-D,D)]
+  const areas=corridor&&half>0?[ellipse(half,D),ellipse(-D,-half)]:[ellipse(-D,D)]
   for(const outline of areas) {
     const cells=single?[outline.map(([x,y])=>({x,y,edge:-1}))]:crackNetwork(outline,pitch,r,{relax:1,jitter:.95,stretch:1.42}).cells
     for(const raw of cells) {
@@ -116,5 +121,6 @@ export function tsingy({seed,id,level,form,size:[W,H,D],rain,root}) {
       blade(shell,cell,{top,level,noise,r,rain,root,notch:single?.1:.13+.08*rain})
     }
   }
+  if(!shell.positions.length)throw new RangeError('size leaves no room for a tsingy '+form)
   return shell
 }

@@ -148,6 +148,15 @@ test('fast cooling makes slimmer and more columns',()=>{
   assert.ok(count(1)>1.8*count(0))
 })
 
+test('narrow tsingy corridors keep a valid closed shape',()=>{
+  for(const [size,rain] of [[[1.5,6,1.5],.6],[[2,6,2],0],[[3,6,3],1],[[6,6,1.5],.6],[[1.5,6,1.2],.6]]) {
+    const shape=formation({kind:'tsingy',form:'corridor',seed:42,lod:'far',size,rain})
+    assert.ok(closed(shape.audit),'corridor '+size.join('x')+' rain '+rain)
+    assert.ok(shape.positions.length>0)
+    assert.ok(shape.positions.every(Number.isFinite))
+  }
+})
+
 test('the corridor keeps a passage through its colliders',()=>{
   for(const seed of [42,73,937]) {
     const {objects:[rock]}=compile({seed,formations:[{kind:'tsingy',form:'corridor',id:'gorge',rain:.6}]})
