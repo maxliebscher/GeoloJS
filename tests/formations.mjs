@@ -405,3 +405,33 @@ test('the wave platform has no collapsed or reversed steps',async()=>{
     }
   }
 })
+
+test('both banks and the lip form one shell with matching slab sockets',async()=>{
+  const {escarpment}=await import('../src/formations/beds.js')
+  for(const seed of [42,43]){
+    const {mass,falls}=escarpment({seed,level:2,coast:false})
+    assert.equal(mass.parts.length,1)
+    assert.ok(closed(auditMesh(mass.positions,mass.indices)))
+    const key=(p,j)=>p[j]+','+p[j+1]+','+p[j+2]
+    const wall=new Set()
+    for(let i=0;i<mass.positions.length;i+=3)wall.add(key(mass.positions,i))
+    for(const {raw} of falls){
+      const p=raw.positions
+      assert.ok(closed(auditMesh(p,raw.indices)))
+      // The second half of each detached shell is the torn surface.
+      for(let j=p.length/2;j<p.length;j+=3)assert.ok(wall.has(key(p,j)))
+    }
+  }
+})
+
+test('coastal relief is repeatable and has a closed arch and remnant',async()=>{
+  const {escarpment}=await import('../src/formations/beds.js')
+  const make=seed=>escarpment({seed,level:2,coast:true}).mass
+  const a=make(42),b=make(43)
+  assert.deepEqual(a.positions,make(42).positions)
+  assert.notDeepEqual(a.positions,b.positions)
+  for(const mass of [a,b]){
+    assert.ok(mass.parts.length>=3)
+    assert.ok(closed(auditMesh(mass.positions,mass.indices)))
+  }
+})

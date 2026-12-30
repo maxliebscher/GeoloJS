@@ -48,13 +48,21 @@ const weight=uniform(0)
 const composite=new T.MeshBasicNodeMaterial()
 composite.colorNode=mix(texture(from.texture),texture(to.texture),weight)
 const quad=new T.QuadMesh(composite)
-const detail={weather:weatherTexture(256),fractures:fractureTexture(256),laminae:laminaTexture(256)}
+const detail={weather:weatherTexture(512),fractures:fractureTexture(512),laminae:laminaTexture(512)}
 function group(lod){
   if(cache.has(lod))return cache.get(lod)
-  const {site}=waterRocks({place:place.value,seed,lod})
+  const {site,tide}=waterRocks({place:place.value,seed,lod})
   const rocks=new T.Group()
   for(const data of site.cells){
-    const item=mesh(data,stoneMaterial(data.material,{...detail,formation:'pillar',occlusion:!!data.visibility}))
+    const projection=place.value==='basalt'?{}:{beddingDip:[.054,-.013],sourceCoordinates:true}
+    const item=mesh(data,stoneMaterial(data.material,{...detail,...projection,formation:'pillar',occlusion:true}))
+    // Only the lab visualises the signed tidal datum. Leave the host's
+    // albedo and roughness buffers dry and independent of water level.
+    if(tide!==null){
+      const damp=smoothstep(tide-.45,tide+.33,positionWorld.y).oneMinus()
+      item.material.colorNode=item.material.colorNode.mul(damp.mul(-.42).add(1))
+      item.material.roughnessNode=mix(item.material.roughnessNode,.54,damp)
+    }
     if(place.value==='gorge'){
       // Restrict abrasion to the plunge pool, channel and cap hollow.
       const {x,y,z}=positionWorld

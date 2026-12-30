@@ -1,3 +1,6 @@
+import {mesh,vertex,strip,detach} from '../gorge-wall.js'
+import {arch} from './arch.js'
+import {remnant} from './landforms.js'
 import {stream} from '../geology.js'
 import {createVolumeNoise} from '../landscaping-field.js'
 import {Shell,clamp,ramp} from './shell.js'
@@ -117,113 +120,136 @@ export function beds({seed,id,level,form,size:[width,height,depth],root,erosion}
 // Elevations above a common dipping datum, in metres. Thin recessive
 // siltstone partings persist even where a joint terminates at the next bed.
 export const dip=(x,z)=>.054*x-.013*z
-const bedsY=[-3,1.14,1.32,2.4,4.36,4.54,5.17,6.83,7.21,8.52,10.36,10.63,12.76,13.43,13.6,15.88,17.1,17.32,19.65,21.5,23.1]
 
+// Sample a single rock face in arc length and stratigraphic elevation.
+// The two banks turn into the headwall along a semicircle. The local
+// radius always exceeds the maximum projection of the cap.
 export function escarpment({seed,level,coast}){
-  const shell=new Shell(),falls=[]
-  // A joint-bounded block with a spalled front arris. Tight bevels keep
-  // broad faces planar even with the shared normals of a closed shell.
-  function block(body,a,b,lo,hi,front,back,map,r,tone,channel,stack=false){
-    const chip=Math.min((b-a)*.16,.06+.38*r()**3)
-    const bevel=Math.min(.14*(hi-lo),.025+.075*r())
-    const slope=(r()-.5)*Math.min(.43,1.35/(b-a)),lean=(r()-.5)*.32
-    const points=[[a,back],[b,back],[b,front-chip],[b-chip,front],[a+chip*.6,front],[a,front-chip*.6]]
-
-    if(stack){
-      const w=b-a,d=front-back
-      points.splice(0,points.length,[a+.19*w,back],[b-.29*w,back],[b,back+.4*d],
-        [b-.06*w,front-.24*d],[b-.39*w,front],[a+.14*w,front-.12*d],[a,front-.38*d])
+  const shell=new Shell(),falls=[],m=mesh()
+  const plan=stream(seed,'mass','fractures')
+  const noise=createVolumeNoise(plan()*4294967296),{fbm2}=noise
+  const radius=6.4,turn=radius*Math.PI/2
+  const limit=coast?92:128,stations=[]
+  for(let s=0;s<limit-.02;){
+    stations.push(s)
+    s+=Math.abs(s)<26?[.16,.25,.4][level]:[.63,.88,1.35][level]
+  }
+  stations.push(limit)
+  const axis=stations.slice(1).reverse().map(v=>-v).concat(stations)
+  const joints=[]
+  for(let u=-limit;u<limit;u+=1.3+4.4*plan()){
+    joints.push({u,lean:(plan()-.5)*.51,centre:1+18*plan(),span:2+6*plan(),
+      width:.19+.57*plan(),loss:.47+1.48*plan()})
+  }
+  const ceiling=coast?17.32:23.1
+  const layers=[]
+  for(let h=-2;h<ceiling;h+=.69+plan()*2.38)
+    layers.push({h,width:.2+.66*plan(),strength:.18+.54*plan(),phase:plan()*6.28})
+  // Beds change thickness and pinch out. Their phase is shared by the
+  // wall, the arch and the stack in the same dipping reference frame.
+  function relief(x,z,h){
+    const u=.61*x+.36*z
+    let loss=0
+    for(const bed of layers){
+      const offset=h-bed.h
+      if(Math.abs(offset)>1.65)continue
+      const lens=.5+.5*Math.sin(.53*u+bed.phase+.47*Math.sin(.81*z))
+      const t=offset+.28*Math.sin(.79*u+bed.phase)+.19*Math.sin(.82*z+bed.phase)
+      loss+=bed.strength*ridge(t,bed.width*(.5+lens)) * ramp(.12,.76,lens)
     }
-    if(channel){
-      // The crest follows the chute on both sides of the bed.
-      points.splice(0,points.length,...Array.from({length:39},(_,i)=>[a+(b-a)*i/38,back]),
-        ...Array.from({length:39},(_,i)=>[b-(b-a)*i/38,front]))
-    }
-    const mid=(a+b)/2
-    body.body(()=>{
-      const ring=(h,inset,shade)=>points.map(([u,v],k)=>{
-        const edge=v>back+.01
-        const s=u+(mid-u)*inset/Math.max(.5,b-a)
-        const along=channel?Math.exp(-((s/1.82)**2)):0
-        // Localized chips knock a wedge from just one end of the joint.
-        const bite=!channel&&!stack&&(k===3||k===4)?chip*ramp(hi-.35*(hi-lo),hi,h):0
-        const depth=v+(edge?slope*(u-mid)+lean*(h-lo)/(hi-lo)-inset-bite:0)
-        // One steep fracture set crosses several beds. The dip is
-        // evaluated after shear so a joint cannot shift a bed vertically.
-        const shear=channel||stack?0:.086*h*Math.sin(s*.14)
-        const [x,z]=map(s+shear,depth)
-        const y=h+dip(x,z)-along*.58
-        const c=tone*shade*(edge?1:.55)
-        return body.vertex([x,y,z],[c,c,c])
-      })
-      const rings=[ring(lo,bevel,.61),ring(lo+bevel,0,.91)]
-      if(level===0&&hi-lo>1&&tone>.72)rings.push(ring(lo+.39*(hi-lo),.017,1))
-      rings.push(ring(hi-bevel,0,1),ring(hi,bevel,1.03))
-      if(level===2&&tone<.76&&!channel)rings.splice(1,2)
-      body.loft(rings)
-      // Use strips across the chute to carry the worn hollow through
-      // the cap rather than spreading its profile over a triangle fan.
-      for(const [row,up] of [[rings[0],false],[rings.at(-1),true]]){
-        const face=(a,b,c)=>up?body.face(a,c,b):body.face(a,b,c)
-        if(channel){
-          for(let k=0;k<38;k++){
-            face(row[k],row[k+1],row[77-k])
-            face(row[k+1],row[76-k],row[77-k])
-          }
-        }else for(let i=1;i<row.length-1;i++)face(row[0],row[i],row[i+1])
+    return loss
+  }
+  const heights=[-2.7,4.54,4.855,5.17,8.35,8.65,9.37,10.36,ceiling]
+  for(let h=-1;h<ceiling-.12;h+=[.205,.29,.45][level])
+    if(heights.every(y=>Math.abs(h-y)>.095)&&!(h>4.54&&h<5.17))heights.push(h)
+  heights.sort((a,b)=>a-b)
+  const cols=axis.map(s=>{
+    const a=clamp(s/radius,-Math.PI/2,Math.PI/2)
+    const nx=coast?0:-Math.sin(a),nz=coast?1:Math.cos(a)
+    const x=coast?s:-radius*nx,z=coast?-9:radius*(1-nz)+Math.max(0,Math.abs(s)-turn)
+    const near=joints.filter(j=>Math.abs(j.u-s)<8)
+    const crest=2.7*fbm2(.13*s,36,3)+.8*fbm2(.6*s,9,2)-1.12
+    const cap=coast?0:1-ramp(3.2,9,Math.abs(s))
+    const face=heights.map(base=>{
+      const upper=coast?ceiling:ceiling-cap*(12.74+.61*ridge(s,1.7)+.21*Math.sin(s*1.41))
+      const h=base+(upper-ceiling+crest*(1-cap))*clamp((base-8.7)/(ceiling-8.7))
+      const plane=h+.23*fbm2(s*.49,h*.51,2)
+      const grain=fbm2(s*1.8,h*2.15,3)
+      const swell=fbm2(s*.196,plane*.26,3)
+      const bed=relief(x,z,plane)
+      let fracture=0
+      for(const j of near){
+        const dt=h-j.centre
+        if(Math.abs(dt)>=j.span)continue
+        const gap=s-j.u+j.lean*dt+.15*swell+.08*grain
+        const open=ramp(j.span,.38*j.span,Math.abs(dt))
+        fracture=Math.max(fracture,j.loss*open*ridge(gap,j.width*(.48+open)))
       }
+      const notch=coast?ridge(h-.55-.23*swell,1.18):0
+      const lip=cap*(1.9*ramp(8.35,8.9,h)-1.4*ridge(plane-7.83,1.41))
+      // A plucked corner retreats abruptly at one short cross joint.
+      const spall=ramp(.22,.38,swell-.32*grain)*ramp(.06,.18,bed)*.41
+      const reliefDepth=1.36*swell+.27*grain-bed-fracture-.78*notch-spall
+      const d=(1-cap)*(.87*Math.sin(s*.37)+.81*fbm2(s*.081,h*.094,3))
+        +reliefDepth*(1-.65*cap)+lip
+      const X=x+d*nx,Z=z+d*nz
+      const p=[X,h+dip(X,Z),Z]
+      const shade=clamp(.99+.12*swell-.32*bed-.31*fracture+.11*grain,.39,1.2)
+      const rgb=[shade,shade,shade],mask=[0,0,0,0]
+      const index=vertex(m,p,rgb,mask,1)
+      return {p,index,skin:index,d:-d,h,c:{x,y:0,z,nx,nz},rgb,mask,ao:1}
     })
+    return {face,x,z,nx,nz}
+  })
+  const holes=[]
+  if(!coast)for(const side of [-1,1]){
+    const center=axis.findIndex(v=>v>=side*(turn+1.1))
+    const half=Math.round(1.24/(axis[center+1]-axis[center]))
+    const cut={i0:center-half,i1:center+half,j0:heights.indexOf(4.54),j1:heights.indexOf(5.17)}
+    holes.push(cut)
+    const {slab}=detach({...cut,seed,field:{noise},a:{id:'bank/'+side},dip},'left',cols,m)
+    const positions=Float32Array.from(slab.p)
+    falls.push({side,z:cols[center].z,raw:{positions,rockPositions:positions.slice(),
+      indices:Uint16Array.from(slab.tri),pigment:Float32Array.from(slab.rgb)}})
   }
-  function wall(id,start,end,map,reach,top,lip=false,stack=false){
-    const joints=stream(seed,id,'joint planes')
-    const cuts=[start]
-    while(cuts.at(-1)<end-2.6){
-      const x=cuts.at(-1)+1.55+3.8*joints()
-      if(x>end-1.1)break
-      cuts.push(x)
-    }
-    cuts.push(end)
-    for(let i=0;i<top;i++){
-      const lo=bedsY[i],hi=bedsY[i+1],weak=hi-lo<.4
-      const r=stream(seed,id,'course/'+i)
-      const foot=lip&&i===9?1.35:lip&&i===8?-1.35:0
-      const setback=foot+(weak?-.46:0)+.48*(r()-.5)
-      const tone=(weak?.52:.87)+.19*stream(seed,'mass','bed/'+i)()
-      // Major joints continue, shorter cross joints terminate at a
-      // parting or skip a competent bed.
-      const breaks=cuts.filter((x,k)=>!k||k===cuts.length-1||k%3||Math.sin(x+lo*.74)>.18)
-      const split=lip?[-8,-3.3,3.3,8]:stack?[start,end]:breaks
-      for(let k=1;k<split.length;k++){
-        const a=split[k-1],b=split[k],u=(a+b)/2
-        if(!lip&&!stack&&i>=top-3&&Math.sin(.36*u)>.95-.45*(i-top+3))continue
-        const retreat=stack?Math.max(0,hi-2)*.13:0
-        const depth=Math.max(stack?.54:-Infinity,reach(u)+setback+(r()-.5)*.84-retreat)
-        const back=stack?-depth:depth-1.6
-        const loose=!coast&&!lip&&i===5&&a<=7&&b>7
-        if(!stack){
-          // A continuous inner face closes the sockets left behind when
-          // an outer joint block is lost. No light through deep joints.
-          const inner=Math.min(back-1,lip?-4:coast?-15:-10)
-          block(shell,a-.045,b+.045,lo-.018,hi+.018,back+.12,inner,map,r,tone*.72,false)
-        }
-        const body=loose?new Shell():shell
-        const margin=stack?Math.min(retreat,(b-a)*.31):0
-        const outline=stack?(u,v)=>map(u+.115*hi+.21*v,v-.09*hi+.12*u):map
-        block(body,a+.014+margin,b-.014-margin,lo,hi,depth,back,outline,r,tone,lip&&k===2&&i===9,stack)
-        if(loose)falls.push({raw:body.build(),side:id==='left'?-1:1,z:u})
-      }
-    }
+  const quad=(a,b,c,d)=>m.tri.push(a,b,c,a,c,d)
+  const back=cols.map(({x,z,nx,nz,face})=>[face[0],face.at(-1)].map(v=>
+    vertex(m,[x-6*nx,v.p[1],z-6*nz],v.rgb,v.mask,1)))
+  for(let i=0;i<cols.length-1;i++){
+    const a=cols[i].face,b=cols[i+1].face
+    const hole=holes.find(q=>i>=q.i0&&i<q.i1)
+    const join=(lo,hi)=>strip(a.slice(lo,hi).map(v=>v.skin),b.slice(lo,hi).map(v=>v.skin),
+      (u,v,w)=>m.tri.push(u,v,w),null,null,m.p)
+    if(hole){join(0,hole.j0+1);join(hole.j1)}else join(0)
+    const [l,h]=back[i],[r,t]=back[i+1]
+    quad(l,h,t,r)
+    quad(l,r,b[0].skin,a[0].skin)
+    quad(h,a.at(-1).skin,b.at(-1).skin,t)
   }
+  for(const k of [0,cols.length-1])
+    strip(back[k],cols[k].face.map(v=>v.skin),(a,b,c)=>k?m.tri.push(a,c,b):m.tri.push(a,b,c))
+  shell.body(()=>{
+    for(let i=0;i<m.p.length;i+=3)shell.vertex(m.p.slice(i,i+3),m.rgb.slice(i,i+3))
+    for(const k of m.tri)shell.indices.push(k)
+  })
   if(coast){
-    wall('cliff',-95,95,(x,z)=>[x,z],x=>-9+1.6*Math.sin(x*.31)+.8*Math.sin(x*.8),17)
-    for(const [x,z,w,h] of [[-6,5,3.25,12],[-8,4,1.9,7],[7,5,2.8,9],[9.3,4,2,6]]){
-      wall('stack'+x,-w,w,(u,v)=>[x+u+.19*v,z+v-.14*u],()=>w,h,false,true)
-    }
-  }else{
-    wall('drop',-8,8,(x,z)=>[x,z],()=>0,10,true)
-    for(const side of [-1,1]){
-      wall(side<0?'left':'right',-6,124,(u,v)=>[-side*v,u],
-        z=>-6.1-.92*Math.sin(z*.29+side)-.49*Math.cos(z*.57),20)
+    const gate=arch({seed,id:'reef',level,form:'seaArch',size:[10,9,5],root:1.55,erosion:.79})
+    const fin=remnant({seed,id:'fin',level,form:'seaStack',size:[10,12,7],root:1.4,erosion:.73})
+    for(const body of [gate,fin]){
+      const offset=shell.positions.length/3,west=body===gate
+      for(let j=0;j<body.positions.length;j+=3){
+        const [u,h,v]=body.positions.slice(j,j+3)
+        const x=(west?-6.65:7.95)+u+(west?-.13:.32)*h
+        const z=(west?4.7:3.3)+v+(west?.22:-.38)*u
+        const lee=ramp(0,1.9,v)*ramp(1,3,h)
+        const bite=west?0:ramp(6.6,9.5,h)*(.33+.66*Math.sin(u*2.7)+.45*Math.sin(v*2.3))
+        const y=h+dip(x,z)-bite-lee*(.56*ramp(3,3.8,h)+.62*ramp(5.4,6,h))
+        const shade=1-.31*relief(x,z,h)
+        shell.vertex([x,y,z],body.pigment.slice(j,j+3).map(c=>c*shade))
+      }
+      for(const k of body.indices)shell.indices.push(offset+k)
+      for(const part of body.parts)shell.parts.push({...part,vertex:part.vertex+offset,
+        start:part.start+shell.indices.length-body.indices.length})
     }
   }
   return {mass:shell.build(),falls}

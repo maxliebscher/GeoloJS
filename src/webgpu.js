@@ -84,7 +84,7 @@ function rockDetail(uv,material) {
 // Same graph for WebGPU and Three's WebGL 2 fallback. Maps are caller-owned.
 export function stoneMaterial(rock,{
   surface,map,normalMap,roughnessMap,normalRoughness,tile,strength=.87,weather,erosion,laminae,fractures,formation='wall',faceScan=false,
-  waterline=null,waterDistance=null,waterStage=0,moss=0,debug,occlusion=false,sourceCoordinates=false,joints=false
+  waterline=null,waterDistance=null,waterStage=0,moss=0,debug,occlusion=false,sourceCoordinates=false,joints=false,beddingDip
 }={}) {
   if(typeof rock!=='string'||!Object.hasOwn(lithologies,rock))throw RangeError('Unknown rock '+rock)
   if(tile===undefined)tile=surface?.tile??lithologies[rock].tile
@@ -109,7 +109,9 @@ export function stoneMaterial(rock,{
   const p=sourceCoordinates?attribute('rockPosition','vec3'):world
   const stoneFrame=sourceCoordinates?frame(p):null,worldFrame=sourceCoordinates?frame(world):null
   const stoneNormal=sourceCoordinates?rotate(n,worldFrame,stoneFrame):n
-  const h=p.y.sub(p.x.mul(.085)).add(p.z.mul(.04))
+  if(beddingDip&&(!Array.isArray(beddingDip)||beddingDip.length!==2||!beddingDip.every(finiteFloat)))
+    throw RangeError('beddingDip must contain two finite slopes')
+  const h=beddingDip?p.y.sub(p.x.mul(beddingDip[0])).sub(p.z.mul(beddingDip[1])):p.y.sub(p.x.mul(.085)).add(p.z.mul(.04))
     .add(p.x.mul(.82).add(p.z.mul(.63)).sin().mul(.035))
     .add(p.x.mul(2.4).sub(p.z.mul(.71)).sin().mul(.011))
   const bedding=h.add(h.mul(3.1).add(p.x.mul(.79)).add(p.z.mul(.66)).sin().mul(.022))
@@ -121,11 +123,13 @@ export function stoneMaterial(rock,{
     waterline===null?null:world.y.sub(waterline)
   const y=elbe?p.y.sub(p.x.mul(.045)).add(p.z.mul(.023))
     .add(p.x.mul(1.7).sub(p.z.mul(.51)).sin().mul(.037))
-    .add(p.x.mul(3.9).add(p.z.mul(.93)).sin().mul(.011)):rock==='sandstone'?bedding:p.y
+    .add(p.x.mul(3.9).add(p.z.mul(.93)).sin().mul(.011)):rock==='sandstone'||beddingDip?bedding:p.y
   // Work in the intact rock so a surface follows a detached slab. Warp
   // both channels together to break up repeats across large flat faces.
-  const q=surface?p.add(p.yzx.mul(1.37).add(p.zxy.mul(.81)).sin().mul(vec3(.087,.043,.071))):null
-  const coords=surface?[q.zy.div(tile),q.xz.div(tile),q.xy.div(tile)]:
+  // Keep the third coordinate on horizontal exposures. Collapsing
+  // strike and depth to one coordinate stretches a seam over the shelf.
+  const q=beddingDip?vec3(p.x,y,p.z).add(p.zxy.mul(2.07).add(p.yzx.mul(.85)).sin().mul(.054)):surface?p.add(p.yzx.mul(1.37).add(p.zxy.mul(.81)).sin().mul(vec3(.087,.043,.071))):null
+  const coords=q?[q.zy.div(tile),q.xz.div(tile),q.xy.div(tile)]:
     [vec3(p.z,y,p.x).xy.div(tile),p.xz.div(tile),vec3(p.x,y,p.z).xy.div(tile)]
   const powers=stoneNormal.abs().pow(elbe?3.2:4),w=powers.div(powers.dot(vec3(1)))
   const blend=(a,b,c)=>a.mul(w.x).add(b.mul(w.y)).add(c.mul(w.z))
@@ -222,7 +226,9 @@ export function stoneMaterial(rock,{
     // Independent horizontal and dip coordinates prevent the virtual
     // sediment from shearing when a wall turns through a fracture.
     const weatherAt=(uv)=>texture(weather,uv)
-    const large=weatherAt(vec2(p.x.add(p.z.mul(.57)),p.y.mul(.57).add(p.z.mul(.37))).mul(.157))
+    const project=(scale,aspect=1)=>blend(...coords.map((uv,i)=>
+      weatherAt(uv.mul(vec2(scale,i===1?scale:scale*aspect)))))
+    const large=beddingDip?project(.21):weatherAt(vec2(p.x.add(p.z.mul(.57)),p.y.mul(.57).add(p.z.mul(.37))).mul(.157))
     const medium=blend(...coords.map(uv=>weatherAt(uv.mul(.57))))
     const small=blend(...coords.map(uv=>weatherAt(uv.mul(2.81))))
     variation=medium.r.mul(.43).add(large.r.mul(.37)).add(small.r.mul(.20))
@@ -231,11 +237,16 @@ export function stoneMaterial(rock,{
     // Sampled slopes stay stable across 2x2 pixel quads at grazing angles.
     // Differencing high-frequency heights in screen space leaves a grid.
     bump=vec3(medium.g,medium.r,small.r).sub(.5).mul(.17)
-    const runoff=weatherAt(vec2(world.x.add(world.z.mul(.65)).mul(.46),world.y.mul(.048))).r
+    const runoff=beddingDip?project(.38,.47).r:weatherAt(vec2(world.x.add(world.z.mul(.65)).mul(.46),world.y.mul(.048))).r
     const film=runoff.mul(.56).add(large.r.mul(.31)).add(medium.r.mul(.13))
     const streak=smoothstep(.51,.76,film.add(seep.mul(.14))).mul(n.y.abs().oneMinus()).mul(age)
     color=color.mul(variation.mul(elbe?.42:.58).add(elbe?.82:.77)).mul(streak.mul(elbe?-.2:-.36).add(1))
     color=color.mul(pores.mul(elbe?.2:.32).add(1)).mul(spalls.mul(elbe?-.1:-.175).add(1))
+    if(beddingDip){
+      const grit=project(9.7)
+      color=color.mul(grit.b.sub(.5).mul(.47).add(1))
+      bump=bump.add(vec3(grit.g,grit.r,grit.b).sub(.5).mul(.29))
+    }
     if(!surface&&rock==='sandstone') {
       const strike=p.x.add(p.z.mul(.6))
       const ledge=formation==='shelf'
@@ -254,7 +265,8 @@ export function stoneMaterial(rock,{
         smoothstep(.032,.225,crest.sub(2.61).abs().add(medium.r.sub(.5).mul(.16))).oneMinus().mul(patch)
       const facing=stoneNormal.y.abs().oneMinus().clamp(0,1)
       const crossUV=vec2(strike.mul(.324).add(y.mul(.039)),band.mul(.648))
-      const record=laminae?texture(laminae,crossUV):null
+      const record=!laminae?null:beddingDip?blend(...coords.map((uv,i)=>
+        texture(laminae,i===1?uv.mul(.48):uv.mul(vec2(.39,.78))))):texture(laminae,crossUV)
       const silt=record?record.b:weatherAt(crossUV).a
       const lightGrains=record?record.r:silt.mul(.5)
       const iron=record?record.g:silt.oneMinus().mul(.4)
@@ -427,7 +439,7 @@ export function stoneMaterial(rock,{
       }
     }
     if(!surface&&rock==='limestone') {
-      const veins=weatherAt(vec2(p.x.add(p.z.mul(.69)).mul(.46),bedding.mul(.561).add(medium.r.mul(.025)))).a
+      const veins=beddingDip?project(.58,1.36).a:weatherAt(vec2(p.x.add(p.z.mul(.69)).mul(.46),bedding.mul(.561).add(medium.r.mul(.025)))).a
       const seams=smoothstep(.57,.76,veins.add(small.g.sub(.5).mul(.32))).mul(smoothstep(.24,.57,large.r))
       const soot=smoothstep(.44,.67,film.add(pores.mul(.135))).mul(age)
       color=color.mul(seams.mul(-.27).add(1)).mul(soot.mul(-.36).add(1))

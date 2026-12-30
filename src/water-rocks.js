@@ -3,7 +3,7 @@ import {bakeOcclusion} from './occlusion.js'
 import {batch} from './batch.js'
 import {piece} from './piece.js'
 import {rockSampler,settle} from './contact.js'
-import {rockBed} from './gorge-bed.js'
+import {rockBed,shorePoint,seams} from './gorge-bed.js'
 import {escarpment,dip} from './formations/beds.js'
 import {basaltFace} from './formations/basalt.js'
 import {TIERS} from './formations/shell.js'
@@ -33,11 +33,12 @@ export function waterRocks({place='gorge',seed=42,lod='near'}={}){
   add(mass,'face')
   function land(raw,spec){
     // Use the exposed bench as the only support, including below y=0.
+    raw.rockPositions??=raw.positions.slice()
     const info=settle(raw,{...spec,tilt:spec.tilt??0},floor)
     objects.push({...info,material,cell:place})
     add(raw,spec.id)
   }
-  for(const {raw,side,z} of falls){
+  function placeSlab({raw,side,z}){
     // Preserve the actual removed shell in rockPositions, including the
     // dip, chipped corners and both bedding contacts.
     const p=raw.positions
@@ -48,39 +49,64 @@ export function waterRocks({place='gorge',seed=42,lod='near'}={}){
     }
     land(raw,{id:'slab/'+side,x:side*3.47,z,yaw:side*.31,roll:side*.08,tilt:side*.05})
   }
+  falls.forEach(placeSlab)
   const r=stream(seed,place,'runout')
-  function debris(x,z,size,i){
-    const id='talus/'+i,kind=lava?'drum':coast?'boulder':'chip'
-    const raw=piece({id,seed,kind,lod,rock:material,size:[size,size*(lava?.64:.52),size*.69],
-      segments:coast&&size>.65?8:undefined,transport:coast?.64:.03,weathering:coast?.66:.14})
+  function drum(x,z,size,i){
+    const id='talus/'+i
+    const raw=piece({id,seed,kind:'drum',lod,rock:material,size:[size,size*.64,size*.69]})
     land(raw,{x,z,id,yaw:r()*Math.PI,tilt:(r()-.5)*.24})
   }
+  // A coarse core catches smaller fragments. Keep the lee sector
+  // open, vary runout per pocket and sink old clasts into the bed.
+  function pocket(x,z,span,count,key){
+    const roll=stream(seed,key,'pocket'),angle=roll()*6.28
+    const used=[]
+    for(let i=0;i<count;i++){
+      const fraction=i/count
+      const size=span*(1-.83*Math.sqrt(fraction))*(.81+.28*roll())
+      let a=x,b=z
+      for(let trial=0;trial<18;trial++){
+        const turn=angle+(roll()-.5)*5.1
+        const reach=i?span*(.46+1.65*fraction)*(.45+.64*roll()):0
+        a=x+Math.sin(turn)*reach;b=z+Math.cos(turn)*reach
+        if(used.every(p=>Math.hypot(a-p.x,b-p.z)>.4*(p.size+size)))break
+      }
+      used.push({x:a,z:b,size})
+      const id='pocket/'+key+'/'+i,sharp=roll()<.28
+      const kind=sharp?'chip':size<.36?'pebble':'boulder'
+      const raw=piece({id,seed,kind,lod:size<.26?'far':lod,rock:material,
+        size:[size,size*(.39+.29*roll()),size*(.52+.37*roll())],
+        transport:sharp?.09:.74,weathering:sharp?.17:.65})
+      land(raw,{id,x:a,z:b,embed:size*(.055+.2*roll()),yaw:roll()*Math.PI,tilt:.4*(roll()-.5)})
+    }
+  }
+  if(!lava)for(const [i,v] of seams.entries()){
+    if(v<60)continue
+    const x=1.6*Math.sin(i*2.4)
+    const u=coast?x-.12*v:x
+    const [a,b]=coast?shorePoint(u,v):[u,v]
+    pocket(a,b+.64*Math.sin(.62*u+.12*v)+.25*Math.cos(1.7*u-.18*v),.52,19,'seam'+i)
+  }
   if(coast){
-    for(let i=0;i<42;i++){
-      const x=-19+.91*i
-      debris(x,-5.3+Math.sin(.31*x)+r()*.55,.66+.53*r(),i)
+    for(const [u,v] of [[-12.8,94],[-9.6,88],[-7.2,79]]){
+      const [x,z]=shorePoint(u,v)
+      pocket(x,z,.51,17,'cleft'+u)
     }
-    for(const j of [-5.7,1.8,6.6])for(let i=0;i<20;i++){
-      const v=-3+.97*i-.019*i*i
-      debris(j+.12*v+.31*Math.sin(v*.68)+(v>2.9?.44:0)-(v>7.15?.7:0)+.65*(r()-.5),v-.075*j,1.03-.037*i,j+'/'+i)
-    }
-    for(let i=0;i<27;i++){
-      const side=i%2?1:-1,t=Math.floor(i/2)
-      debris(side*(3.25+.71*(t%5)),7.35+.75*Math.floor(t/5)+.57*r(),1.18-.067*t,'apron/'+i)
+    for(const x of [-14,-8,-2,5,12,17])pocket(x,-5.7+Math.sin(.31*x),1.46,14,'foot'+x)
+    for(const [i,[u,v]] of [[-5.7,1],[1.8,-1.7],[1.8,4.3],[6.6,8.2],[-5.7,9],[1.8,11.7]].entries()){
+      const [x,z]=shorePoint(u,v)
+      pocket(x,z,1.13-.076*i,14,'gully'+i)
     }
   }else if(lava){
     for(let i=0;i<92;i++){
       const x=-16+1.06*(i%31)+.72*r()
-      debris(x,2.75+Math.floor(i/31)*1.12+1.32*r()+1.12*Math.sin(.63*x),.71+.55*r(),i)
+      drum(x,2.75+Math.floor(i/31)*1.12+1.32*r()+1.12*Math.sin(.63*x),.71+.55*r(),i)
     }
   }else{
-    for(let i=0;i<14;i++){
-      const t=Math.floor(i/2)
-      debris((i%2?1:-1)*(2.3+r()),1.2+.67*t,1.3-.125*t,'pool/'+i)
-    }
-    for(let i=0;i<48;i++){
-      const side=i%2?1:-1
-      debris(side*(3.02+1.55*r()),1+i*.36+.83*r(),.23+.57*r(),i)
+    for(const side of [-1,1]){
+      pocket(side*2.7,2.1,1.25,14,'pool'+side)
+      for(const z of [6.8,13.2,21.5,47,83])
+        pocket(side*(3.52+.56*r()),z+1.2*r(),.65+.54*r(),12,side+'/'+z)
     }
   }
   const cell={...batch(parts),key:place,material}

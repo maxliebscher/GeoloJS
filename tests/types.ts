@@ -100,3 +100,4 @@ cliffLine({stations:[{toe:[0,0,0],crest:[0,2,0]}]})
 // @ts-expect-error Cliff materials use the cliff-line vocabulary.
 cliffLine({...bankOptions,kind:'granite'})
 waterRocks({place:'coast',lod:'mid'}).sample(1,2)?.flow
+stoneMaterial('limestone',{beddingDip:[.054,-.013],sourceCoordinates:true})
