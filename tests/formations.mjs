@@ -308,6 +308,62 @@ test('meltwater only fills enclosed pockets in the selected bench',()=>{
   }
 })
 
+test('grain volume preserves both tangent lengths and area from level to vertical',async()=>{
+  const {grainAxes}=await import('../src/rock-space.js')
+  const project=v=>new Vector3(...grainAxes.map(axis=>v.dot(new Vector3(...axis))))
+  for(let slope=0;slope<=90;slope++)for(let strike=0;strike<360;strike+=15){
+    const a=slope*Math.PI/180,b=strike*Math.PI/180
+    const u=project(new Vector3(Math.cos(b),0,Math.sin(b)))
+    const v=project(new Vector3(-Math.sin(b)*Math.cos(a),Math.sin(a),Math.cos(b)*Math.cos(a)))
+    assert.ok(Math.abs(u.length()-80)<1e-10&&Math.abs(v.length()-80)<1e-10)
+    assert.ok(Math.abs(u.cross(v).length()-6400)<1e-9)
+  }
+})
+
+// Inspect the rendered triangles independently of the placement metadata.
+function checkLoose(cell,range,bed,heightAt,supports){
+  const {vertex,vertices,start,count,id}=range
+  const p=cell.positions.slice(vertex*3,(vertex+vertices)*3)
+  const indices=cell.indices.slice(start,start+count).map(j=>j-vertex)
+  const bounds=new Box3().setFromArray(p)
+  const span=bounds.getSize(new Vector3()).length()
+  let gap=Infinity
+  for(let j=0;j<p.length;j+=3){
+    const y=heightAt(bed,p[j],p[j+2])
+    if(Number.isFinite(y))gap=Math.min(gap,p[j+1]-y)
+  }
+  // An edge may rest on a ridge with both endpoints clear of it.
+  if(gap>.002)for(const {x,z} of supports){
+    const floor=heightAt(bed,x,z)
+    if(!Number.isFinite(floor))continue
+    for(let k=0;k<indices.length;k+=3){
+      const a=3*indices[k],b=3*indices[k+1],c=3*indices[k+2]
+      const dx=p[b]-p[a],dz=p[b+2]-p[a+2],ex=p[c]-p[a],ez=p[c+2]-p[a+2]
+      const det=dx*ez-dz*ex
+      if(!det)continue
+      const u=((x-p[a])*ez-(z-p[a+2])*ex)/det
+      const v=((z-p[a+2])*dx-(x-p[a])*dz)/det
+      if(u>=-1e-5&&v>=-1e-5&&u+v<=1.00001)
+        gap=Math.min(gap,p[a+1]*(1-u-v)+u*p[b+1]+v*p[c+1]-floor)
+    }
+  }
+  const audit=auditMesh(p,indices)
+  assert.ok(!audit.boundaryEdges&&audit.signedVolume>.004*span**3,'thin '+id)
+  assert.ok(gap<=.002,'unsupported '+id+' '+gap)
+}
+
+test('loose-piece checks reject a lifted stone and a flattened shell',async()=>{
+  const {heightAt}=await import('../src/contact.js')
+  const cell=piece({kind:'chip',seed:42,lod:'far'})
+  const range={vertex:0,vertices:cell.positions.length/3,start:0,count:cell.indices.length,id:'control'}
+  const check=()=>checkLoose(cell,range,null,heightAt,[])
+  check()
+  for(let i=1;i<cell.positions.length;i+=3)cell.positions[i]+=2
+  assert.throws(check,/unsupported/)
+  for(let i=1;i<cell.positions.length;i+=3)cell.positions[i]*=.0001
+  assert.throws(check,/thin/)
+})
+
 test('rock studies keep their scale, material, contacts and budgets across tiers',async()=>{
   const {waterRocks}=await import('../src/index.js')
   for(const [place,material] of [['gorge','sandstone'],['coast','limestone'],['basalt','basalt']]){
@@ -328,6 +384,10 @@ test('rock studies keep their scale, material, contacts and budgets across tiers
       for(let j=face.vertex;j<face.vertex+face.vertices;j++)
         if(Math.abs(p[3*j])<12&&p[3*j+2]<10)top=Math.max(top,p[3*j+1])
       assert.ok(top>=(place==='gorge'?15:12)&&top<=(place==='gorge'?25:20))
+      const {heightAt}=await import('../src/contact.js')
+      const bed={positions:p,indices:i.subarray(0,cell.ranges[0].count)}
+      for(const [j,range] of cell.ranges.slice(2).entries())
+        checkLoose(cell,range,bed,heightAt,site.objects[j].supports)
       for(const o of site.objects){
         assert.ok(o.supports.length)
         for(const c of o.supports)assert.ok(Number.isFinite(c.y))

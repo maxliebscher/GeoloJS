@@ -74,7 +74,7 @@ function mineral(x,h,z) {
 
 // `pigment` holds linear RGB factors per vertex. Formations use it for beds,
 // crack fillings and weathering that belong to one place on the body.
-export function finish({positions:p,indices:i,rockPositions:q=p,pigment},rock='sandstone',tint=1) {
+export function finish({positions:p,indices:i,rockPositions:q=p,pigment},rock='sandstone',tint=1,uniform=false) {
   if(!Number.isFinite(tint)||!Number.isFinite(Math.fround(tint)))throw RangeError('tint must be a finite Float32 value')
   const normals=new Float32Array(p.length), colors=new Float32Array(p.length)
   const {color}=lithologies[rock]
@@ -103,8 +103,8 @@ export function finish({positions:p,indices:i,rockPositions:q=p,pigment},rock='s
   for(let j=0;j<p.length;j+=3) {
     const len=Math.hypot(normals[j],normals[j+1],normals[j+2])||1
     const h=rock==='gohrisch'?elbeBed(q[j],q[j+1],q[j+2]):sediment(q[j],q[j+1],q[j+2])
-    const base=grain(rock,q[j],q[j+1],q[j+2],h)*tint
-    const bands=rock==='sandstone'?mineral(q[j],h,q[j+2]):rock==='gohrisch'?elbeMineral(q[j],h,q[j+2]):null
+    const base=uniform?1:grain(rock,q[j],q[j+1],q[j+2],h)*tint
+    const bands=uniform?null:rock==='sandstone'?mineral(q[j],h,q[j+2]):rock==='gohrisch'?elbeMineral(q[j],h,q[j+2]):null
     for(let k=0;k<3;k++){
       normals[j+k]/=len
       colors[j+k]=color[k]*base*(bands?bands[k]:1)*(pigment?pigment[j+k]:1)

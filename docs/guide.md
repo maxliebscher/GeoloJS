@@ -618,10 +618,17 @@ along strike. The two slabs and their sockets share the same cut. On
 the coast a sea arch and a leaning remnant share the cliff's bed datum.
 Pockets of debris occupy the cliff foot and foreground clefts.
 
-For the lab's triplanar projection, pass `beddingDip: [0.054, -0.013]`
+For the lab's sedimentary material, pass `beddingDip: [0.054, -0.013]`
 and `sourceCoordinates: true` to `stoneMaterial` for the two sedimentary
 studies. The first value gives the slope along X, the second along Z.
-Loose stones retain their source frame after settlement. Only the lab
+Loose stones retain their source frame after settlement. The fine grain
+uses a rotated 3D lattice at 80 intervals per metre. The regression test
+checks both tangent directions and area at every degree from 0 to 90
+and 24 strikes. This density applies to the volume field. The broader
+weathering maps use triplanar blending. With beddingDip set, enabling
+fractures selects two procedural joint sets with shaded lips. These
+hairline cracks do not change the contact mesh. The larger gullies do.
+Only the lab
 darkens the tidal band. The core returns the datum for host shading.
 
 Open `rocks.html` for the lab. Append `?gl` to force WebGL2. Eye height
@@ -639,8 +646,8 @@ the joint network. These are test budgets, not runtime limits.
 
 | Study | Near | Mid | Far |
 | --- | ---: | ---: | ---: |
-| Sandstone gorge | 300,474 | 142,096 | 64,032 |
-| Limestone coast | 334,692 | 173,822 | 98,432 |
+| Sandstone gorge | 306,926 | 148,338 | 70,206 |
+| Limestone coast | 328,720 | 180,438 | 105,110 |
 | Basalt | 306,204 | 112,576 | 62,962 |
 
 Each tier uses one indexed batch and one rock draw per pass. The lab adds

@@ -1,3 +1,4 @@
+import {limestoneBeds} from '../rock-space.js'
 import {mesh,vertex,strip,detach} from '../gorge-wall.js'
 import {arch} from './arch.js'
 import {remnant} from './landforms.js'
@@ -160,7 +161,19 @@ export function escarpment({seed,level,coast}){
     return loss
   }
   const heights=[-2.7,4.54,4.855,5.17,8.35,8.65,9.37,10.36,ceiling]
-  for(let h=-1;h<ceiling-.12;h+=[.205,.29,.45][level])
+  // Retain both shoulders of hard ledges even at the coarsest tier.
+  function bench(s,h){
+    let out=0
+    for(const [i,y] of limestoneBeds.entries()){
+      const t=h-y
+      if(t<-.72||t>1.3)continue
+      const strength=.48+.22*Math.sin(.31*s+i*7)+.13*Math.sin(.84*s-i)
+      out+=strength*(ramp(-.1,.04,t)*ramp(1.3,.4,t)-.52*ridge(t+.15,.52))
+    }
+    return out
+  }
+  if(coast)for(const y of limestoneBeds)heights.push(y-.1,y+.04,y+.28)
+  for(let h=-1;h<ceiling-.12;h+=(coast?[.255,.42,.89]:[.205,.29,.45])[level])
     if(heights.every(y=>Math.abs(h-y)>.095)&&!(h>4.54&&h<5.17))heights.push(h)
   heights.sort((a,b)=>a-b)
   const cols=axis.map(s=>{
@@ -172,7 +185,10 @@ export function escarpment({seed,level,coast}){
     const cap=coast?0:1-ramp(3.2,9,Math.abs(s))
     const face=heights.map(base=>{
       const upper=coast?ceiling:ceiling-cap*(12.74+.61*ridge(s,1.7)+.21*Math.sin(s*1.41))
-      const h=base+(upper-ceiling+crest*(1-cap))*clamp((base-8.7)/(ceiling-8.7))
+      const end=clamp((Math.abs(Math.abs(s)-turn-1.1)-.69)/.58)
+      const chip=!coast&&base>=4.54&&base<=5.17?
+        (4.855-base)*(.49*end+.12*Math.abs(Math.sin(5*s+base))):0
+      const h=base+chip+(upper-ceiling+crest*(1-cap))*(coast?ramp(12,ceiling,base):clamp((base-8.7)/(ceiling-8.7)))
       const plane=h+.23*fbm2(s*.49,h*.51,2)
       const grain=fbm2(s*1.8,h*2.15,3)
       const swell=fbm2(s*.196,plane*.26,3)
@@ -180,21 +196,28 @@ export function escarpment({seed,level,coast}){
       let fracture=0
       for(const j of near){
         const dt=h-j.centre
+        if(coast){
+          const width=Math.abs(s-j.u+.32*j.lean*dt+.045*grain)
+          const aperture=clamp(1.7-Math.abs(dt)/(j.span+2))
+          fracture=Math.max(fracture,j.loss*aperture*clamp(1.36-width/(.26+.5*j.width)))
+          continue
+        }
         if(Math.abs(dt)>=j.span)continue
         const gap=s-j.u+j.lean*dt+.15*swell+.08*grain
         const open=ramp(j.span,.38*j.span,Math.abs(dt))
         fracture=Math.max(fracture,j.loss*open*ridge(gap,j.width*(.48+open)))
       }
-      const notch=coast?ridge(h-.55-.23*swell,1.18):0
+      const notch=coast?ridge(h+dip(x,z)-.55-.23*swell,1.18):0
       const lip=cap*(1.9*ramp(8.35,8.9,h)-1.4*ridge(plane-7.83,1.41))
       // A plucked corner retreats abruptly at one short cross joint.
       const spall=ramp(.22,.38,swell-.32*grain)*ramp(.06,.18,bed)*.41
-      const reliefDepth=1.36*swell+.27*grain-bed-fracture-.78*notch-spall
+      const scar=clamp(2.4-2*Math.abs((s+.17*h+63)%6.3-3)-.64*Math.abs(h-7-4*Math.sin(s*.46)))
+      const reliefDepth=coast?bench(s,h)+.49*swell+.11*grain-.23*bed-fracture-.89*notch-.82*scar:1.36*swell+.27*grain-bed-fracture-.78*notch-spall
       const d=(1-cap)*(.87*Math.sin(s*.37)+.81*fbm2(s*.081,h*.094,3))
         +reliefDepth*(1-.65*cap)+lip
       const X=x+d*nx,Z=z+d*nz
       const p=[X,h+dip(X,Z),Z]
-      const shade=clamp(.99+.12*swell-.32*bed-.31*fracture+.11*grain,.39,1.2)
+      const shade=clamp(.99+(coast?.28*scar+.38*bench(s,h):0)+.12*swell-.32*bed-.31*fracture+.11*grain,.39,1.2)
       const rgb=[shade,shade,shade],mask=[0,0,0,0]
       const index=vertex(m,p,rgb,mask,1)
       return {p,index,skin:index,d:-d,h,c:{x,y:0,z,nx,nz},rgb,mask,ao:1}
@@ -233,18 +256,20 @@ export function escarpment({seed,level,coast}){
     for(const k of m.tri)shell.indices.push(k)
   })
   if(coast){
-    const gate=arch({seed,id:'reef',level,form:'seaArch',size:[10,9,5],root:1.55,erosion:.79})
-    const fin=remnant({seed,id:'fin',level,form:'seaStack',size:[10,12,7],root:1.4,erosion:.73})
+    const gate=arch({seed,id:'reef',level,form:'seaArch',reef:true,size:[12,9,6.6],root:1.55,erosion:.79})
+    const fin=remnant({seed,id:'fin',level,form:'seaStack',size:[12,12,7],root:1.4,erosion:.73})
     for(const body of [gate,fin]){
       const offset=shell.positions.length/3,west=body===gate
       for(let j=0;j<body.positions.length;j+=3){
         const [u,h,v]=body.positions.slice(j,j+3)
-        const x=(west?-6.65:7.95)+u+(west?-.13:.32)*h
-        const z=(west?4.7:3.3)+v+(west?.22:-.38)*u
+        const foot=west?1:1+.18*ramp(4,.3,h)
+        const ledge=bench((west?-7.85:9.55)+u,h)
+        const x=(west?-7.85:9.55)+u*(foot+.044*ledge)+(west?.025:.23)*h
+        const z=(west?4.7:3.3)+v*(foot+.24*ledge-.19*ridge(h+dip(x,west?4.7:3.3)-.55,.74))+(west?.12:-.38)*u
         const lee=ramp(0,1.9,v)*ramp(1,3,h)
-        const bite=west?0:ramp(6.6,9.5,h)*(.33+.66*Math.sin(u*2.7)+.45*Math.sin(v*2.3))
-        const y=h+dip(x,z)-bite-lee*(.56*ramp(3,3.8,h)+.62*ramp(5.4,6,h))
-        const shade=1-.31*relief(x,z,h)
+        const bite=west?0:ramp(6.6,9.5,h)*(.33+.37*Math.sin(u*2.7)+.28*Math.sin(v*2.3))
+        const y=h+dip(x,z)-bite-(west?0:lee)*(.56*ramp(3,3.8,h)+.62*ramp(5.4,6,h))
+        const shade=1+.68*ledge-.14*relief(x,z,h)
         shell.vertex([x,y,z],body.pigment.slice(j,j+3).map(c=>c*shade))
       }
       for(const k of body.indices)shell.indices.push(offset+k)
