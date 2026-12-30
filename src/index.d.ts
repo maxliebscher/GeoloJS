@@ -107,7 +107,7 @@ export interface Input extends Geology {
   terrain?:Terrain; exclude?:XZ[][]; pieces?:Stone[]; sections?:Section[]; cliff?:Cliff; linings?:Lining[]
 }
 export type FormationKind='arch'|'landform'|'basalt'|'concretion'|'hoodoo'|'tsingy'|'tufa'
-export type FormationForm='chute'|'wavePlatform'|'tafoni'|'fold'|'graniteTor'|'talus'|'pavement'|'mesa'|'seaStack'|'rocheMoutonnee'|'potholes'|'gate'|'bridge'|'seaArch'|'organ'|'rosette'|'causeway'|'whole'|'split'|'trovant'|'spires'|'goblins'|'chimneys'|'mushroom'|'corridor'|'maze'|'blade'|'lump'|'pillar'|'ledge'
+export type FormationForm='tafoni'|'fold'|'graniteTor'|'talus'|'pavement'|'mesa'|'seaStack'|'rocheMoutonnee'|'potholes'|'gate'|'bridge'|'seaArch'|'organ'|'rosette'|'causeway'|'whole'|'split'|'trovant'|'spires'|'goblins'|'chimneys'|'mushroom'|'corridor'|'maze'|'blade'|'lump'|'pillar'|'ledge'
 export interface FormationOptions {
   kind?:FormationKind; form?:FormationForm; seed?:number; id?:string; lod?:Tier; size?:XYZ
   /** Metres of closed rock below the ground. */
@@ -331,7 +331,7 @@ export function gorgeAnchors(section:GorgeSection):GorgeAnchor[]
 export interface RockContact {
   height:number; normal:XYZ; flow:XYZ; cavity:number; wear:number; tideDistance:number|null
 }
-export function waterRocks(options?:{place?:'gorge'|'coast';seed?:number;lod?:Tier}):{
-  site:Result; slate:SlateFace|null; tide:number|null
+export function waterRocks(options?:{place?:'gorge'|'coast'|'basalt';seed?:number;lod?:Tier}):{
+  site:Result; tide:number|null
   sample(x:number,z:number,ceiling?:number):RockContact|null
 }

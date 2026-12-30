@@ -597,12 +597,45 @@ if (contact) {
 }
 ```
 
-Choose `gorge` or `coast`. Render the ordinary compiled batches in
-`study.site.cells` plus the open `study.slate` face when present.
-The lab in `rocks.html` uses the same procedural stone material on both
-backends. Append `?gl` to force WebGL2. It blends two views from the
-same camera over 420 ms at the 9 m and 42 m transitions. Building a new
-tier is synchronous. Prebuild tiers outside a latency-sensitive loop.
+Choose `gorge`, `coast` or `basalt`. The finite rock surface extends behind
+the eye stations. It is open at its outer cuts. The cliff blocks, columns
+and loose pieces use closed shells. Render `study.site.cells` as usual.
+The ranges start with bedrock and face, followed by loose pieces. Their
+contact records are in `study.site.objects`. The solver seats each piece
+against bedrock and does not simulate collisions between loose pieces.
+
+The gorge and coast use one dipping datum per scene. At station (x,z)
+a bed of elevation h lies at y = h + 0.054x − 0.013z metres. Both walls
+of the gorge share the same 23.1 m sequence. The hard lip at 10.36 m
+projects over a recessed bed. The removed slabs retain their original
+positions in `rockPositions`. The coast cuts 7–39 cm steps into limestone.
+The 17.32 m sequence continues into the offshore remnants. Basalt has
+0.86 m column spacing below the cooling front and 0.51 m above it.
+
+Open `rocks.html` for the lab. Append `?gl` to force WebGL2. Eye height
+is 1.62 m above local bedrock. The close camera is one horizontal metre
+from the optional staff, with seven alternating 25 cm bands. The distant
+station is 100 m along the Z axis from the scene origin. The lab blends
+tiers for 420 ms at orbit distances of 9 and 42 m. First construction is
+synchronous. Prebuild tiers outside a latency-sensitive loop.
+
+### Geometry budgets
+
+Seed 42, in triangles per view. The regression test allows 360,000 near,
+190,000 mid and 110,000 far for this reference seed. Counts vary with
+the joint network. These are test budgets, not runtime limits.
+
+| Study | Near | Mid | Far |
+| --- | ---: | ---: | ---: |
+| Sandstone gorge | 233,936 | 145,532 | 82,512 |
+| Limestone coast | 325,328 | 162,336 | 86,224 |
+| Basalt | 306,204 | 112,576 | 62,962 |
+
+Each tier uses one indexed batch and one rock draw per pass. The lab adds
+one shadow pass and optionally one instanced staff draw. During a blend
+it draws both tiers separately and adds one fullscreen composite.
+
+### Contact queries
 
 Coordinates are Y-up metres. The first call to `sample(x,z,ceiling)`
 indexes the meshes. Keep their buffers immutable. It returns the highest
@@ -612,8 +645,5 @@ triangle winding. Flow is unit gravity projected onto the face, so it
 vanishes on a level surface. Cavity and wear are unitless hints in [0,1].
 Four samples 25 cm away estimate enclosing relief and smoothness relative
 to the tangent plane. Wear favours smooth upward faces. On the coast,
-tideDistance is height minus the 1.86 m datum in study.tide. The host
-chooses how to shade that band. Both values are null in the gorge.
-
-Use `formation({kind:'landform',form:'chute'})` for the undercut sandstone
-lip alone or choose `wavePlatform` for the jointed limestone shelf.
+tideDistance is height minus the 0.55 m datum in study.tide. The host
+chooses how to shade that band. Both values are null elsewhere.

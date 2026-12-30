@@ -1,8 +1,8 @@
 import {stoneMaterial,weatherTexture,fractureTexture,laminaTexture} from '../src/webgpu.js'
-import {texture,mix,uniform} from 'three/tsl'
+import {texture,mix,uniform,positionWorld,smoothstep,vec2} from 'three/tsl'
 import * as T from 'three/webgpu'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
-import {waterRocks} from '../src/index.js'
+import {waterRocks,heightAt} from '../src/index.js'
 import {mesh} from '../src/three.js'
 
 const canvas=document.querySelector('canvas')
@@ -28,7 +28,16 @@ sun.shadow.mapSize.set(1024,1024)
 Object.assign(sun.shadow.camera,{left:-21,right:21,top:21,bottom:-21,near:.1,far:90})
 sun.shadow.normalBias=.018
 scene.background=new T.Color(0xbcc9cb)
+scene.fog=new T.Fog(0xbcc9cb,33,270)
 scene.add(sky,sun)
+const pole=new T.InstancedMesh(new T.BoxGeometry(.075,.25,.075),new T.MeshBasicMaterial(),7)
+const poleToggle=document.querySelector('#staff')
+for(let i=0;i<7;i++){
+  pole.setMatrixAt(i,new T.Matrix4().makeTranslation(0,.125+.25*i,0))
+  pole.setColorAt(i,new T.Color(i%2?0xfff8dc:0xc43c20))
+}
+scene.add(pole)
+poleToggle.onchange=draw
 let seed=42,current,previous,start,frame
 const cache=new Map()
 // Only draw twice while crossing a tier boundary. Both buffers share
@@ -42,13 +51,25 @@ const quad=new T.QuadMesh(composite)
 const detail={weather:weatherTexture(256),fractures:fractureTexture(256),laminae:laminaTexture(256)}
 function group(lod){
   if(cache.has(lod))return cache.get(lod)
-  const {site,slate}=waterRocks({place:place.value,seed,lod})
+  const {site}=waterRocks({place:place.value,seed,lod})
   const rocks=new T.Group()
-  for(const data of [...site.cells,...(slate?[slate]:[])]){
-    const item=mesh(data,stoneMaterial(data.material??'granite',{...detail,occlusion:!!data.visibility}))
+  for(const data of site.cells){
+    const item=mesh(data,stoneMaterial(data.material,{...detail,formation:'pillar',occlusion:!!data.visibility}))
+    if(place.value==='gorge'){
+      // Restrict abrasion to the plunge pool, channel and cap hollow.
+      const {x,y,z}=positionWorld
+      const pool=vec2(x.div(3.6),z.sub(3).div(3.3)).length()
+      const lane=x.sub(z.mul(.62).sin().mul(.65)).abs()
+      const worn=smoothstep(.82,1.15,pool).min(smoothstep(.85,1.95,lane)).oneMinus()
+      const polish=worn.mul(smoothstep(1.8,2.4,x.abs()).oneMinus().max(smoothstep(0,1,y).oneMinus()))
+      item.material.roughnessNode=mix(item.material.roughnessNode,.56,polish)
+    }
+    item.material.flatShading=data.material==='basalt'
     item.receiveShadow=item.castShadow=true
     rocks.add(item)
   }
+  const cell=site.cells[0]
+  rocks.bed={positions:cell.positions,indices:cell.indices.subarray(0,cell.ranges[0].count)}
   rocks.name=lod
   cache.set(lod,rocks)
   scene.add(rocks)
@@ -63,10 +84,13 @@ function draw(){
     current=next
     start=performance.now()
   }
+  pole.visible=poleToggle.checked
+  const px=place.value==='gorge'?1.65:1
+  pole.position.set(px,heightAt(current.bed,px,6),6)
   const cloudy=light.selectedIndex===1
-  sky.intensity=cloudy?2.95:1.46
+  sky.intensity=cloudy?2.85:1.68
   sun.intensity=cloudy?.9:4.15
-  sun.position.set(-23,cloudy?36:11,18)
+  sun.position.set(place.value==='gorge'?-5:-19,cloudy?36:12,22)
   function paint(set,target){
     for(const g of cache.values())g.visible=g===set
     renderer.setRenderTarget(target)
@@ -83,21 +107,25 @@ function draw(){
     previous=null
     paint(current,null)
   }
-  output.textContent=[renderer.backend.isWebGPUBackend?'WebGPU':'WebGL2','Seed '+seed,current.name,current.children.length+' batches'].join('  ·  ')
+  output.textContent=[renderer.backend.isWebGPUBackend?'WebGPU':'WebGL2','Seed '+seed,current.name,current.children.length===1?'1 rock batch':current.children.length+' rock batches'].join('  ·  ')
 }
 function view(mode){
-  const coast=place.value==='coast'
-  camera.fov=mode==='far'?14:44
+  const gorge=place.value==='gorge'
+  const bed=group(mode).bed
+  const x=mode==='mid'&&!gorge?-2.8:gorge?1.65:1
+  const z=mode==='near'?7:mode==='far'?100:gorge?15:place.value==='coast'?21:15
+  const eye=heightAt(bed,x,z)+1.62
+  camera.fov=mode==='far'?gorge?15:19:mode==='near'?83:65
   camera.updateProjectionMatrix()
-  controls.target.set(0,4,0)
-  camera.position.set(7,14,30)
-  if(mode==='far')camera.position.set(24,33,Math.sqrt(10000-24**2-29**2))
+  camera.position.set(x,eye,z)
+  controls.target.set(gorge?-1:2,gorge?4.1:3.7,0)
   if(mode==='near'){
-    controls.target.set(...(coast?[-1,2.45,3.8]:[-1,2.5,4]))
-    camera.position.copy(controls.target).add(new T.Vector3(.36,.68,.64))
+    const base=heightAt(bed,x,6)-eye
+    const centre=(Math.atan(base)+Math.atan(base+1.75))/2
+    controls.target.set(x,eye+Math.tan(centre),6)
   }
   controls.update()
-  draw()
+  if(!current)draw()
 }
 function reset(){
   for(const g of cache.values()){
@@ -106,7 +134,8 @@ function reset(){
   }
   cache.clear()
   current=previous=null
-  view('mid')
+  view(document.body.dataset.view||'mid')
+  delete document.body.dataset.view
 }
 function resize(){
   camera.aspect=innerWidth/innerHeight

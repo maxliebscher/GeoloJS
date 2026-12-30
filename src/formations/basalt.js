@@ -11,12 +11,12 @@ export const columnWidth=cooling=>.6*(.3/.6)**clamp(cooling)
 
 // One polygonal column following `map(u,v,t)`. Chamfers carry the edge
 // highlight. The wide faces keep flat shading through area weighting.
-function column(shell,poly,{map,from,to,level,steps,joints,detail,shade,phase,dish=0,gap=.009,weather=.5,buried=false,interior=false}) {
+function column(shell,poly,{map,from,to,level,steps,joints,detail,shade,phase,dish=0,gap=.009,weather=.5,buried=false,interior=false,packed=false}) {
   const cell=inset(poly,gap)
   if(!cell)return
   const [cx,cy]=centroid(cell)
   const n=cell.length,near=detail&&level===0
-  const bevel=near?.074+.021*Math.sin(phase*6.92):0
+  const bevel=near&&!packed?.074+.021*Math.sin(phase*6.92):0
   const corners=[]
   for(let k=0;k<n;k++) {
     const p=cell[k]
@@ -28,7 +28,7 @@ function column(shell,poly,{map,from,to,level,steps,joints,detail,shade,phase,di
   }
   // A distant shaft drops its least significant corner. A shaft
   // inside the flow can lose two. Never cut across its cap centre.
-  for(let trim=0;level===2&&trim<(interior?2:1)&&corners.length>4;trim++){
+  for(let trim=0;!packed&&level===2&&trim<(interior?2:1)&&corners.length>4;trim++){
     const n=corners.length
     let best=-1,loss=Infinity
     for(let k=0;k<n;k++) {
@@ -59,10 +59,10 @@ function column(shell,poly,{map,from,to,level,steps,joints,detail,shade,phase,di
     let size=1,last=from
     for(const [t,joint] of stops) {
       if(t-last<.07&&!joint)continue
-      rings.push(ring(t,size,1))
+      rings.push(ring(t,size,packed&&joint?.63:1))
       if(joint) {
         // Detail must never consume the stream planning the next column.
-        size=.947+.046*(.5+.5*Math.sin(phase*91.73+t*27.13))
+        size=packed?1:.947+.046*(.5+.5*Math.sin(phase*91.73+t*27.13))
         rings.push(ring(t+.016,size,.86))
       }
       last=t
@@ -344,4 +344,42 @@ export function drum({seed,id,level,size:[L,A,B]}) {
     joints:L>A*1.7?[(r()-.5)*L*.3]:[],shade:{dipX:(r()-.5)*.35,dipY:(r()-.5)*.35,color:(t,k)=>[tone*k,tone*k,tone*k]},
     phase:r()*3,dish:(r()-.5)*.12*A,weather:1})
   return shell
+}
+
+// Adjacent prisms share the same cooling displacement at every elevation.
+// Change axis at the cooling front, never independently for each shaft.
+export function basaltFace(seed,level){
+  const shell=new Shell(),r=stream(seed,'flow','packing')
+  function zone(width,depth,pitch,base,upper){
+    // Pad by two ranks in both directions. The clipped cells of the
+    // rectangular construction boundary never enter the flow.
+    // Reduce jitter for the entire network if a four- or eight-sided
+    // cell survives. Deleting individual cells would leave voids.
+    let cells
+    for(const jitter of [.56,.5,.44,.32,.1]){
+      const plan=stream(seed,upper?'entablature':'colonnade','joints')
+      cells=crackNetwork(box(width+4*pitch,depth+4*pitch),pitch,plan,{jitter,relax:0}).cells
+      if(cells.every(cell=>{
+        const [x,z]=centroid(cell)
+        return Math.abs(x)>width/2||Math.abs(z)>depth/2||cell.length>=5&&cell.length<=7
+      }))break
+    }
+    for(const cell of cells){
+      if(!cell.length)continue
+      const [x,z]=centroid(cell),phase=6.28*r(),value=.74+.48*r()
+      if(Math.abs(x)>width/2||Math.abs(z)>depth/2)continue
+      const front=1.2*Math.sin(.46*x)+.7*Math.cos(x*.94)
+      const tier=Math.floor((z-front+1.4)*1.25)
+      const to=upper?14.4+1.37*Math.sin(x*.37)+.67*Math.cos(1.7*x)+1.55*r():
+        z<-1.15||tier<=0?9.8:tier===1?6.3+Math.floor(4*r()):Math.max(.35,4.2-tier*.75+Math.floor(3*r())*.53)
+      const color=(y,t)=>[1,.99,1.02].map(c=>c*t*value*(upper?.81:1))
+      column(shell,cell,{level,packed:true,gap:0,from:base,to,phase,detail:true,buried:true,
+        steps:1,joints:upper?[11,12.6,14]:[1.1,2.55,4,6.3,8.2],weather:.18,
+        dish:-.048*r(),shade:{color,dipX:0,dipY:0},
+        map:(a,b,t)=>[a+.04*t+(upper?.19*(t-base):0),t,b+(upper?-3.96-.1*(t-base):-1.9)]})
+    }
+  }
+  zone(62,7.4,.86,-.6,false)
+  zone(62,2.3,.51,9.64,true)
+  return shell.build()
 }

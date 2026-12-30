@@ -14,9 +14,14 @@ button:hover,select:hover{background:#516363}
 </style>
 <canvas></canvas>
 <nav><a href="./">GeoloJS</a>
-<select aria-label="Study" id="place"><option value="gorge">Plunge pool</option><option value="coast">Surf coast</option></select>
+<select aria-label="Study" id="place"><option value="gorge">Plunge pool</option><option value="coast">Surf coast</option><option value="basalt">Basalt cliff</option></select>
 <select aria-label="Light" id="light"><option>Low sun</option><option>Overcast</option></select>
 <button data-view="near">1 m</button><button data-view="mid">Overview</button><button data-view="far">100 m</button>
-<button id="vary">Next seed</button></nav>
+<label><input id="staff" type="checkbox"> 1.75 m</label><button id="vary">Next seed</button></nav>
 <output>Building rock…</output>
+<script>
+  // Remember clicks while the renderer and procedural maps initialise.
+  for(const button of document.querySelectorAll('[data-view]'))
+    button.onclick=()=>{document.body.dataset.view=button.dataset.view}
+</script>
 <script type="module" src="./demo/rocks.js"></script></html>

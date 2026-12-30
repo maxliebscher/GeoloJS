@@ -1,4 +1,3 @@
-import {abrasion} from './abrasion.js'
 import {stream} from '../geology.js'
 import {createVolumeNoise} from '../landscaping-field.js'
 import {Shell,clamp,lerp,ramp} from './shell.js'
@@ -170,7 +169,6 @@ export function landform(options) {
     case 'talus':return talus(options)
     case 'pavement':return pavement(options)
     case 'rocheMoutonnee':return rocheMoutonnee(options)
-    case 'wavePlatform':case 'chute':return abrasion(options)
     case 'potholes':return potholes(options)
     case 'mesa':case 'seaStack':return remnant(options)
   }

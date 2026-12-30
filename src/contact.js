@@ -271,7 +271,14 @@ function overlap(low,high,visit) {
 }
 
 function terrainFaces(grid,x0,z0,x1,z1) {
-  if(isPatch(grid))return patchIndex(grid).index.triangles.filter(t=>t[9]<=x1&&t[10]>=x0&&t[11]<=z1&&t[12]>=z0)
+  if(isPatch(grid)){
+    // Reuse the patch bins for each footprint instead of scanning the
+    // complete bench for every stone. Preserve original contact order.
+    const {index,buffer,probe}=patchIndex(grid)
+    probe[9]=x0;probe[10]=x1;probe[11]=z0;probe[12]=z1
+    return candidates(probe,index,buffer).sort((a,b)=>a-b).map(i=>index.triangles[i])
+      .filter(t=>t[9]<=x1&&t[10]>=x0&&t[11]<=z1&&t[12]>=z0)
+  }
   const {origin:[ox,oz],step:[sx,sz],rows}=grid,columns=rows[0].length,list=[]
   const height=(i,j)=>rows[Math.max(0,Math.min(rows.length-1,j))][Math.max(0,Math.min(columns-1,i))]
   for(let i=Math.floor((x0-ox)/sx);i<=Math.floor((x1-ox)/sx);i++)
@@ -297,15 +304,8 @@ function hullFlat(points) {
   return ids.map(i=>[points[i*2],points[i*2+1]])
 }
 
-function parentSurfaces(parents,cache) {
-  return parents.map(parent=>{
-    let surface=cache?.get(parent)
-    if(!surface){
-      surface=triangleIndex(faces(parent,true))
-      cache?.set(parent,surface)
-    }
-    return {id:parent.id,surface}
-  })
+function parentSurfaces(parents) {
+  return parents.map(parent=>({id:parent.id,surface:triangleIndex(faces(parent,true))}))
 }
 
 function sweptTerrainBounds(p,spec,limit) {
@@ -386,7 +386,7 @@ function settlePose(geometry,spec,grid,parents,context,trial=false) {
     ...(spec.mask?{mask:{footprint,depth:embed,apron:spec.apron??.12}}:{})}
 }
 
-export function settle(geometry,spec,grid,parents=[],cache) {
+export function settle(geometry,spec,grid,parents=[]) {
   if(!geometry||!geometry.positions||!spec||typeof spec!=='object')throw RangeError('settle requires geometry.positions and a stone spec')
   const {positions:p}=geometry
   for(const [name,value] of [['yaw',spec.yaw??0],['tilt',spec.tilt??0],['roll',spec.roll??0]])
@@ -401,7 +401,7 @@ export function settle(geometry,spec,grid,parents=[],cache) {
       p[i+2]=s*y+c*z
     }
   }
-  const context={parents:parentSurfaces(parents,cache)}
+  const context={parents:parentSurfaces(parents)}
   const fallen=parents.length===1&&spec.kind==='slab'
   if((fallen||parents.length===2&&spec.kind==='capstone')&&spec.tilt===undefined) {
     // A fallen slab can bridge the edge of a previous fall and the terrain.

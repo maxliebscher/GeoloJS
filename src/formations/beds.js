@@ -113,3 +113,118 @@ export function beds({seed,id,level,form,size:[width,height,depth],root,erosion}
   })
   return mesh
 }
+
+// Elevations above a common dipping datum, in metres. Thin recessive
+// siltstone partings persist even where a joint terminates at the next bed.
+export const dip=(x,z)=>.054*x-.013*z
+const bedsY=[-3,1.14,1.32,2.4,4.36,4.54,5.17,6.83,7.21,8.52,10.36,10.63,12.76,13.43,13.6,15.88,17.1,17.32,19.65,21.5,23.1]
+
+export function escarpment({seed,level,coast}){
+  const shell=new Shell(),falls=[]
+  // A joint-bounded block with a spalled front arris. Tight bevels keep
+  // broad faces planar even with the shared normals of a closed shell.
+  function block(body,a,b,lo,hi,front,back,map,r,tone,channel,stack=false){
+    const chip=Math.min((b-a)*.16,.06+.38*r()**3)
+    const bevel=Math.min(.14*(hi-lo),.025+.075*r())
+    const slope=(r()-.5)*Math.min(.43,1.35/(b-a)),lean=(r()-.5)*.32
+    const points=[[a,back],[b,back],[b,front-chip],[b-chip,front],[a+chip*.6,front],[a,front-chip*.6]]
+
+    if(stack){
+      const w=b-a,d=front-back
+      points.splice(0,points.length,[a+.19*w,back],[b-.29*w,back],[b,back+.4*d],
+        [b-.06*w,front-.24*d],[b-.39*w,front],[a+.14*w,front-.12*d],[a,front-.38*d])
+    }
+    if(channel){
+      // The crest follows the chute on both sides of the bed.
+      points.splice(0,points.length,...Array.from({length:39},(_,i)=>[a+(b-a)*i/38,back]),
+        ...Array.from({length:39},(_,i)=>[b-(b-a)*i/38,front]))
+    }
+    const mid=(a+b)/2
+    body.body(()=>{
+      const ring=(h,inset,shade)=>points.map(([u,v],k)=>{
+        const edge=v>back+.01
+        const s=u+(mid-u)*inset/Math.max(.5,b-a)
+        const along=channel?Math.exp(-((s/1.82)**2)):0
+        // Localized chips knock a wedge from just one end of the joint.
+        const bite=!channel&&!stack&&(k===3||k===4)?chip*ramp(hi-.35*(hi-lo),hi,h):0
+        const depth=v+(edge?slope*(u-mid)+lean*(h-lo)/(hi-lo)-inset-bite:0)
+        // One steep fracture set crosses several beds. The dip is
+        // evaluated after shear so a joint cannot shift a bed vertically.
+        const shear=channel||stack?0:.086*h*Math.sin(s*.14)
+        const [x,z]=map(s+shear,depth)
+        const y=h+dip(x,z)-along*.58
+        const c=tone*shade*(edge?1:.55)
+        return body.vertex([x,y,z],[c,c,c])
+      })
+      const rings=[ring(lo,bevel,.61),ring(lo+bevel,0,.91)]
+      if(level===0&&hi-lo>1&&tone>.72)rings.push(ring(lo+.39*(hi-lo),.017,1))
+      rings.push(ring(hi-bevel,0,1),ring(hi,bevel,1.03))
+      if(level===2&&tone<.76&&!channel)rings.splice(1,2)
+      body.loft(rings)
+      // Use strips across the chute to carry the worn hollow through
+      // the cap rather than spreading its profile over a triangle fan.
+      for(const [row,up] of [[rings[0],false],[rings.at(-1),true]]){
+        const face=(a,b,c)=>up?body.face(a,c,b):body.face(a,b,c)
+        if(channel){
+          for(let k=0;k<38;k++){
+            face(row[k],row[k+1],row[77-k])
+            face(row[k+1],row[76-k],row[77-k])
+          }
+        }else for(let i=1;i<row.length-1;i++)face(row[0],row[i],row[i+1])
+      }
+    })
+  }
+  function wall(id,start,end,map,reach,top,lip=false,stack=false){
+    const joints=stream(seed,id,'joint planes')
+    const cuts=[start]
+    while(cuts.at(-1)<end-2.6){
+      const x=cuts.at(-1)+1.55+3.8*joints()
+      if(x>end-1.1)break
+      cuts.push(x)
+    }
+    cuts.push(end)
+    for(let i=0;i<top;i++){
+      const lo=bedsY[i],hi=bedsY[i+1],weak=hi-lo<.4
+      const r=stream(seed,id,'course/'+i)
+      const foot=lip&&i===9?1.35:lip&&i===8?-1.35:0
+      const setback=foot+(weak?-.46:0)+.48*(r()-.5)
+      const tone=(weak?.52:.87)+.19*stream(seed,'mass','bed/'+i)()
+      // Major joints continue, shorter cross joints terminate at a
+      // parting or skip a competent bed.
+      const breaks=cuts.filter((x,k)=>!k||k===cuts.length-1||k%3||Math.sin(x+lo*.74)>.18)
+      const split=lip?[-8,-3.3,3.3,8]:stack?[start,end]:breaks
+      for(let k=1;k<split.length;k++){
+        const a=split[k-1],b=split[k],u=(a+b)/2
+        if(!lip&&!stack&&i>=top-3&&Math.sin(.36*u)>.95-.45*(i-top+3))continue
+        const retreat=stack?Math.max(0,hi-2)*.13:0
+        const depth=Math.max(stack?.54:-Infinity,reach(u)+setback+(r()-.5)*.84-retreat)
+        const back=stack?-depth:depth-1.6
+        const loose=!coast&&!lip&&i===5&&a<=7&&b>7
+        if(!stack){
+          // A continuous inner face closes the sockets left behind when
+          // an outer joint block is lost. No light through deep joints.
+          const inner=Math.min(back-1,lip?-4:coast?-15:-10)
+          block(shell,a-.045,b+.045,lo-.018,hi+.018,back+.12,inner,map,r,tone*.72,false)
+        }
+        const body=loose?new Shell():shell
+        const margin=stack?Math.min(retreat,(b-a)*.31):0
+        const outline=stack?(u,v)=>map(u+.115*hi+.21*v,v-.09*hi+.12*u):map
+        block(body,a+.014+margin,b-.014-margin,lo,hi,depth,back,outline,r,tone,lip&&k===2&&i===9,stack)
+        if(loose)falls.push({raw:body.build(),side:id==='left'?-1:1,z:u})
+      }
+    }
+  }
+  if(coast){
+    wall('cliff',-95,95,(x,z)=>[x,z],x=>-9+1.6*Math.sin(x*.31)+.8*Math.sin(x*.8),17)
+    for(const [x,z,w,h] of [[-6,5,3.25,12],[-8,4,1.9,7],[7,5,2.8,9],[9.3,4,2,6]]){
+      wall('stack'+x,-w,w,(u,v)=>[x+u+.19*v,z+v-.14*u],()=>w,h,false,true)
+    }
+  }else{
+    wall('drop',-8,8,(x,z)=>[x,z],()=>0,10,true)
+    for(const side of [-1,1]){
+      wall(side<0?'left':'right',-6,124,(u,v)=>[-side*v,u],
+        z=>-6.1-.92*Math.sin(z*.29+side)-.49*Math.cos(z*.57),20)
+    }
+  }
+  return {mass:shell.build(),falls}
+}
