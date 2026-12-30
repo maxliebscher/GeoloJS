@@ -81,7 +81,7 @@ function tor({size:[width,height,depth],seed,id,level,erosion,root}) {
 
 // A broad tableland retreats along nearly vertical joints. On the coast
 // the same construction takes a steep dip and loses its foot to the sea.
-function remnant({size:[width,height,depth],seed,id,level,form,erosion,root}) {
+export function remnant({size:[width,height,depth],seed,id,level,form,erosion,root}) {
   const mesa=form==='mesa',mesh=new Shell()
   const plan=stream(seed,id,form+'/profile'),split=stream(seed,id,form+'/joint')
   const {fbm3,fbm2}=createVolumeNoise(plan()*4294967296)

@@ -47,7 +47,7 @@ function faceNormal(m,index,previous,next,tx,ty,tz,sign) {
 
 // The side and rear surfaces are generated once. Wall and block receive
 // opposite windings of exactly the same triangles, including the torn rim.
-function detach(cfg,side,cols,m) {
+export function detach(cfg,side,cols,m) {
   const {i0,i1,j0,j1,seed,a,field}=cfg
   const sign=side==='left'?-1:1,wall=oriented(m,sign)
   const slab=mesh(),block=oriented(slab,sign)
@@ -75,6 +75,7 @@ function detach(cfg,side,cols,m) {
     const d=.87*deepest+.13*v.d+thickness+(t-.5)*lean+.21*Math.abs(u-.36*t-.2)
       -.16*Math.abs(facet)-.063*splinter+.125*field.noise.fbm2(v.h*3,5*u,2)
     const p=point(v.c,sign*d,v.h)
+    if(cfg.dip)p[1]=v.h+cfg.dip(p[0],p[2])
     // The parting pinches towards its back. Two intersecting release planes
     // trim the brittle corners instead of extruding a rectangular sleeve.
     const inset=.041+.058*Math.abs(t-u)+.056*Math.max(0,2*u+t-1.42)

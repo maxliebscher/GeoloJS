@@ -271,7 +271,14 @@ function overlap(low,high,visit) {
 }
 
 function terrainFaces(grid,x0,z0,x1,z1) {
-  if(isPatch(grid))return patchIndex(grid).index.triangles.filter(t=>t[9]<=x1&&t[10]>=x0&&t[11]<=z1&&t[12]>=z0)
+  if(isPatch(grid)){
+    // Reuse the patch bins for each footprint instead of scanning the
+    // complete bench for every stone. Preserve original contact order.
+    const {index,buffer,probe}=patchIndex(grid)
+    probe[9]=x0;probe[10]=x1;probe[11]=z0;probe[12]=z1
+    return candidates(probe,index,buffer).sort((a,b)=>a-b).map(i=>index.triangles[i])
+      .filter(t=>t[9]<=x1&&t[10]>=x0&&t[11]<=z1&&t[12]>=z0)
+  }
   const {origin:[ox,oz],step:[sx,sz],rows}=grid,columns=rows[0].length,list=[]
   const height=(i,j)=>rows[Math.max(0,Math.min(rows.length-1,j))][Math.max(0,Math.min(columns-1,i))]
   for(let i=Math.floor((x0-ox)/sx);i<=Math.floor((x1-ox)/sx);i++)
@@ -491,4 +498,39 @@ export function fixedSurface(geometry,spec,grid) {
   return {...contact,...(isPatch(grid)?{coverage:patchCoverage(grid,footprint)}:{}),id:spec.id,footprint,supports,collision:{min,max},bottom:min[1],top:max[1],
     growth:growthFaces(p,indices,grid),
     ...(spec.mask?{mask:{footprint,...contact,depth:spec.embed??.1,apron:spec.apron??.35}}:{})}
+}
+
+// A vertical ray through overlapping closed bodies can cross many faces.
+// Reuse the patch bins, but keep the highest intersection below the caller.
+export function rockSampler(cells,tide) {
+  function hit(x,z,ceiling) {
+    let height=-Infinity,face
+    for(const cell of cells){
+      const {index,buffer,probe}=patchIndex(cell)
+      probe[9]=probe[10]=x;probe[11]=probe[12]=z
+      for(const id of candidates(probe,index,buffer)){
+        const t=index.triangles[id],y=sample(t,x,z)
+        if(y>height&&y<=ceiling){height=y;face=t}
+      }
+    }
+    return {height,face}
+  }
+  return (x,z,ceiling=Infinity)=>{
+    const {height,face:t}=hit(x,z,ceiling)
+    if(!t)return null
+    const a=t[3]-t[0],b=t[4]-t[1],c=t[5]-t[2]
+    const d=t[6]-t[0],e=t[7]-t[1],f=t[8]-t[2]
+    const n=[b*f-c*e,c*d-a*f,a*e-b*d],length=Math.hypot(...n)
+    const normal=n.map(v=>v/length),[nx,ny,nz]=normal
+    const flow=[nx*ny,ny*ny-1,nz*ny]
+    let cavity=0,rough=0
+    for(const [u,v] of [[.25,0],[-.25,0],[0,.25],[0,-.25]]){
+      const delta=hit(x+u,z+v,ceiling).height-height
+      const relief=delta*ny+nx*u+nz*v
+      cavity+=Math.min(.25,Math.max(0,relief))
+      rough+=Math.min(.25,Math.abs(relief))
+    }
+    return {height,normal,flow,cavity,wear:(1-rough)*Math.max(0,ny),
+      tideDistance:tide===null?null:height-tide}
+  }
 }

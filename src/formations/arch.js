@@ -5,6 +5,12 @@ import {Shell,clamp,lerp,ramp} from './shell.js'
 // Dimensionless sections, from the left root to the right. The sill at the
 // Elbe gate, the long curved fin and the tilted coastal beds wear differently.
 const profiles={
+  reef:{
+    rim:[[-1,0],[-.91,.37],[-.94,.72],[-.83,.77],[-.79,.96],[-.39,1],[-.3,.89],
+      [.17,.88],[.19,.8],[.66,.83],[.74,.65],[.9,.61],[.87,.34],[1,0]],
+    vault:[[-.32,0],[-.37,.27],[-.35,.46],[-.22,.47],[-.17,.54],[.18,.55],
+      [.24,.51],[.39,.51],[.46,.39],[.45,.18],[.39,0]]
+  },
   gate:{
     rim:[[-.98,0],[-.96,.21],[-1,.27],[-.96,.51],[-.99,.64],[-.93,.75],[-.85,.78],[-.8,.93],[-.61,.98],[-.27,.91],
       [-.11,.94],[.17,.92],[.42,.98],[.53,1],[.73,.98],[.79,.82],[.96,.75],[.98,.59],[.88,.47],[.94,.26],[.97,0]],
@@ -87,8 +93,8 @@ function anchors(slices,m){
 }
 
 const groove=(v,w)=>1-ramp(.09*w,w,Math.abs(v))
-export function arch({seed,id,level,form,size:[width,height,depth],root,erosion}){
-  const half=width*.5,profile=profiles[form],gate=form==='gate',sea=form==='seaArch'
+export function arch({seed,id,level,form,reef=false,size:[width,height,depth],root,erosion}){
+  const half=width*.5,profile=profiles[reef?'reef':form],gate=form==='gate',sea=form==='seaArch'
   const shape=stream(seed,id,'arch/profile'),breaks=stream(seed,id,'arch/joints')
   const {fbm2,fbm3,worley2}=createRockNoise(Math.floor(shape()*4294967296))
   const strike=shape()*3.1,lean=shape()-.5,tilt=(shape()-.5)*.11
@@ -97,7 +103,7 @@ export function arch({seed,id,level,form,size:[width,height,depth],root,erosion}
   const bulk=(x,y,z)=>fbm3(.53*x,.55*y,.63*z,3)
   const sample=(x,y,z,mass=bulk(x,y,z))=>{
     const frost=fbm3(2.81*x,3.55*y,3.17*z,3)
-    const plane=(sea?y-.41*x+.18*z:gate?elbeBed(x,y,z):sediment(x,y,z))+.046*mass+.012*frost
+    const plane=(reef?y:sea?y-.41*x+.18*z:gate?elbeBed(x,y,z):sediment(x,y,z))+.046*mass+.012*frost
     const lens=fbm3(.6*x+7.13,plane*(gate?2.36:1.55),z*.63,3)
     const bedding=gate?Math.max(groove(plane-1.09,.24),groove(plane-height*.64,.21),.81*groove(plane-height*.82,.127)):
       sea?groove(Math.sin(plane*2.08+strike),.31):groove(plane-height*.69,.23)
@@ -130,8 +136,8 @@ export function arch({seed,id,level,form,size:[width,height,depth],root,erosion}
     const inner=radius(profile.vault,rx,ry),outer=radius(profile.rim,rx,ry)
     const sizeNoise=fbm2(2.03*a,strike,3),shelter=fbm2(2.47*a,strike+4.9,3)
     const wear=(erosion-.55)*.17
-    const rim=outer+.076*sizeNoise+.032*ry*lean-.17*wear
-    const vault=inner+wear+.061*shelter+tilt*rx*ry
+    const rim=reef?outer+.019*sizeNoise:outer+.076*sizeNoise+.032*ry*lean-.17*wear
+    const vault=reef?inner+.013*shelter:inner+wear+.061*shelter+tilt*rx*ry
     const radiusScale=Math.hypot(half*rx,height*ry)
     const spine=depth*(.076*Math.sin(a*3+strike)+lean*.15*rx+.047*sizeNoise)
     const shoulder=clamp(.96+.29*sizeNoise-(gate?.13:sea?.19:.39)*ry*ry,.46,1.13)
@@ -142,8 +148,8 @@ export function arch({seed,id,level,form,size:[width,height,depth],root,erosion}
       const z=spine+d*v
       const score=r=>sample(...position(r,z))
       const under=score(vault),crown=score(rim)
-      const rounding=Math.abs(v)**3*.092
-      const delta=(shape,lo,hi)=>clamp(shape*scale/radiusScale,lo,hi)
+      const rounding=reef?.013*Math.abs(v)**6:Math.abs(v)**3*.092
+      const delta=(shape,lo,hi)=>clamp((reef?.36:1)*shape*scale/radiusScale,lo,hi)
       const inside=vault+base*(rounding*.64-delta(under.shape,-.068,.057))
       const outside=rim+base*(delta(crown.shape,-.072,.061)-rounding*.55)
       const middle=(inside+outside)/2
@@ -161,7 +167,7 @@ export function arch({seed,id,level,form,size:[width,height,depth],root,erosion}
       }
       const sign=k<2*m?1:-1,edge=rail(sign===1?m:0)
       const t=k%m/m,r=lerp(edge.inside,edge.outside,sign===1?t:1-t)
-      const lip=ramp(0,.23,Math.min(t,1-t))**.45
+      const lip=ramp(0,reef?.08:.23,Math.min(t,1-t))**.45
       // Test cheap bounds before the fine fields. Frost and lens are
       // bounded by one, and erosion can only remove material.
       if(sign*edge.z+depth*lip*.28<limit)return

@@ -31,6 +31,8 @@ export interface StoneMaterialOptions {
   moss?:number
   occlusion?:boolean
   joints?:boolean
+  /** Bed elevation change per metre along X and Z. */
+  beddingDip?:[number,number]
   sourceCoordinates?:boolean
   debug?:'moisture'|'moss'|'lichen'|'roughness'|'grain'|'accessibility'|'joints'
 }

@@ -327,3 +327,11 @@ export interface GorgeAnchor extends GrowthSite {
   key:string; side:'left'|'right'; vertex:number
 }
 export function gorgeAnchors(section:GorgeSection):GorgeAnchor[]
+
+export interface RockContact {
+  height:number; normal:XYZ; flow:XYZ; cavity:number; wear:number; tideDistance:number|null
+}
+export function waterRocks(options?:{place?:'gorge'|'coast'|'basalt';seed?:number;lod?:Tier}):{
+  site:Result; tide:number|null
+  sample(x:number,z:number,ceiling?:number):RockContact|null
+}
