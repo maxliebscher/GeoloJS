@@ -59,6 +59,9 @@ export function compile(input={}) {
     if(section.terrain)sectionTerrains.set(section.id,section.terrain)
   }
   const localTerrain=id=>id.includes('/')?sectionTerrains.get(id.slice(0,id.lastIndexOf('/')))??terrain:terrain
+  // A fixed bench can support many pieces in this compile. Never reuse
+  // its spatial index after returning the mutable buffers to the caller.
+  const supports=new WeakMap()
   const required=new Set(plan.flatMap(p=>p.restOn??[]))
   function add(raw,info,spec) {
     const material=spec.rock??rock
@@ -155,7 +158,7 @@ export function compile(input={}) {
         q[j+2]=z0+p[j+2]
       }
     }
-    const info=settle(raw,spec,localTerrain(id),parents)
+    const info=settle(raw,spec,localTerrain(id),parents,supports)
     if(split)info.audit=split.audit
     info.tint=split?1:(.86+.28*stream(seed,id,'patina')())*(spec.kind==='pebble'?.74:1)
     add(raw,info,spec)
@@ -271,3 +274,8 @@ export {soilProfile} from './soil.js'
 export {growthSites} from './growth-sites.js'
 export {fractureData} from './fracture-data.js'
 export {cliffLine} from './cliff-line.js'
+
+import {rockPlan,assembleRocks} from './water-rocks.js'
+export function waterRocks({place='gorge',seed=42,lod='near'}={}){
+  return assembleRocks(compile({seed,lod,occlusion:{resolution:192,directions:8},...rockPlan(place,seed)}),place,seed)
+}

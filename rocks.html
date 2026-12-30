@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>GeoloJS · Rock studies</title>
+<style>
+body{margin:0;background:#bbc4c5;color:white;font:14px system-ui}
+canvas{display:block;touch-action:none;width:100vw;height:100dvh}
+nav,output{position:absolute;background:#172324ec;padding:12px;border-radius:8px;left:16px;right:auto;max-width:calc(100vw - 56px)}
+nav{top:16px;display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+output{bottom:16px;font-variant-numeric:tabular-nums}
+a{color:inherit;text-decoration:none;font-weight:bold;margin:0 10px 0 4px}
+button,select{font:inherit;background:#344548;color:white;border:0;border-radius:4px;padding:8px;cursor:pointer}
+button:hover,select:hover{background:#516363}
+</style>
+<canvas></canvas>
+<nav><a href="./">GeoloJS</a>
+<select aria-label="Study" id="place"><option value="gorge">Plunge pool</option><option value="coast">Surf coast</option></select>
+<select aria-label="Light" id="light"><option>Low sun</option><option>Overcast</option></select>
+<button data-view="near">1 m</button><button data-view="mid">Overview</button><button data-view="far">100 m</button>
+<button id="vary">Next seed</button></nav>
+<output>Building rock…</output>
+<script type="module" src="./demo/rocks.js"></script></html>

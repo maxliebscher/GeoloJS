@@ -1,4 +1,4 @@
-import { createGorgeQuery, type GorgeHit, gorge, gorgeAnchors, gorgeMorph, type GorgeCache, type GorgeOptions, fractureData, growthSites, soilProfile, compile, Corridor, outcrop, visibleIndices, elbeBed, sandstonePores, formation, formations, processOf, waterDistance, heightAt, slateFace, cliffLine, type CliffLineCache, type CliffLineOptions, type Input, type Patch } from 'geolojs'
+import { waterRocks, createGorgeQuery, type GorgeHit, gorge, gorgeAnchors, gorgeMorph, type GorgeCache, type GorgeOptions, fractureData, growthSites, soilProfile, compile, Corridor, outcrop, visibleIndices, elbeBed, sandstonePores, formation, formations, processOf, waterDistance, heightAt, slateFace, cliffLine, type CliffLineCache, type CliffLineOptions, type Input, type Patch } from 'geolojs'
 import { soilMaterial, mesh,gravelTexture,gravelCoverage,gravelMaps } from 'geolojs/three'
 import { gorgeMaterial, fractureTexture, stoneMaterial, weatherTexture, laminaTexture, sandstonePoreTexture } from 'geolojs/webgpu'
 import { GeologyWorker } from 'geolojs/client'
@@ -99,3 +99,4 @@ bank.bend.map(v=>v+bankMasks[0]+bankBounds[0])
 cliffLine({stations:[{toe:[0,0,0],crest:[0,2,0]}]})
 // @ts-expect-error Cliff materials use the cliff-line vocabulary.
 cliffLine({...bankOptions,kind:'granite'})
+waterRocks({place:'coast',lod:'mid'}).sample(1,2)?.flow

@@ -584,3 +584,36 @@ One local Chromium comparison used the default surroundings of each version and 
 | v0.3 graybox | 25,699 | 42,953 | 10 | 2.6 ms | 3.8 ms |
 
 [MIT](../LICENSE) · Max Liebscher
+
+## Rock contact studies
+
+```js
+import {waterRocks} from 'geolojs'
+
+const study = waterRocks({place:'coast', seed:42, lod:'mid'})
+const contact = study.sample(0, 2)
+if (contact) {
+  const {height, normal, flow, wear, cavity, tideDistance} = contact
+}
+```
+
+Choose `gorge` or `coast`. Render the ordinary compiled batches in
+`study.site.cells` plus the open `study.slate` face when present.
+The lab in `rocks.html` uses the same procedural stone material on both
+backends. Append `?gl` to force WebGL2. It blends two views from the
+same camera over 420 ms at the 9 m and 42 m transitions. Building a new
+tier is synchronous. Prebuild tiers outside a latency-sensitive loop.
+
+Coordinates are Y-up metres. The first call to `sample(x,z,ceiling)`
+indexes the meshes. Keep their buffers immutable. It returns the highest
+intersection at or below the optional ceiling, or null outside the rock.
+A ceiling inside a solid can select the underside. The normal follows
+triangle winding. Flow is unit gravity projected onto the face, so it
+vanishes on a level surface. Cavity and wear are unitless hints in [0,1].
+Four samples 25 cm away estimate enclosing relief and smoothness relative
+to the tangent plane. Wear favours smooth upward faces. On the coast,
+tideDistance is height minus the 1.86 m datum in study.tide. The host
+chooses how to shade that band. Both values are null in the gorge.
+
+Use `formation({kind:'landform',form:'chute'})` for the undercut sandstone
+lip alone or choose `wavePlatform` for the jointed limestone shelf.

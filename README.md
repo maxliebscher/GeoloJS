@@ -65,6 +65,8 @@ The [gorge generator](docs/guide.md#gorges-and-rockfall) follows a line of metre
 
 ### Landforms
 
+[Explore the plunge pool and surf coast](https://maxliebscher.github.io/GeoloJS/rocks.html) at 1 m and 100 m. [Sample the rock](docs/guide.md#rock-contact-studies) from a host application.
+
 <p>
   <a href="https://maxliebscher.github.io/GeoloJS/?kind=landform&amp;variant=fold"><img src="docs/media/landform-fold.webp" width="100%" alt="Pale sandstone layers bending around a fold and continuing into the next trough"></a>
 </p>

@@ -297,8 +297,15 @@ function hullFlat(points) {
   return ids.map(i=>[points[i*2],points[i*2+1]])
 }
 
-function parentSurfaces(parents) {
-  return parents.map(parent=>({id:parent.id,surface:triangleIndex(faces(parent,true))}))
+function parentSurfaces(parents,cache) {
+  return parents.map(parent=>{
+    let surface=cache?.get(parent)
+    if(!surface){
+      surface=triangleIndex(faces(parent,true))
+      cache?.set(parent,surface)
+    }
+    return {id:parent.id,surface}
+  })
 }
 
 function sweptTerrainBounds(p,spec,limit) {
@@ -379,7 +386,7 @@ function settlePose(geometry,spec,grid,parents,context,trial=false) {
     ...(spec.mask?{mask:{footprint,depth:embed,apron:spec.apron??.12}}:{})}
 }
 
-export function settle(geometry,spec,grid,parents=[]) {
+export function settle(geometry,spec,grid,parents=[],cache) {
   if(!geometry||!geometry.positions||!spec||typeof spec!=='object')throw RangeError('settle requires geometry.positions and a stone spec')
   const {positions:p}=geometry
   for(const [name,value] of [['yaw',spec.yaw??0],['tilt',spec.tilt??0],['roll',spec.roll??0]])
@@ -394,7 +401,7 @@ export function settle(geometry,spec,grid,parents=[]) {
       p[i+2]=s*y+c*z
     }
   }
-  const context={parents:parentSurfaces(parents)}
+  const context={parents:parentSurfaces(parents,cache)}
   const fallen=parents.length===1&&spec.kind==='slab'
   if((fallen||parents.length===2&&spec.kind==='capstone')&&spec.tilt===undefined) {
     // A fallen slab can bridge the edge of a previous fall and the terrain.
@@ -491,4 +498,39 @@ export function fixedSurface(geometry,spec,grid) {
   return {...contact,...(isPatch(grid)?{coverage:patchCoverage(grid,footprint)}:{}),id:spec.id,footprint,supports,collision:{min,max},bottom:min[1],top:max[1],
     growth:growthFaces(p,indices,grid),
     ...(spec.mask?{mask:{footprint,...contact,depth:spec.embed??.1,apron:spec.apron??.35}}:{})}
+}
+
+// A vertical ray through overlapping closed bodies can cross many faces.
+// Reuse the patch bins, but keep the highest intersection below the caller.
+export function rockSampler(cells,tide) {
+  function hit(x,z,ceiling) {
+    let height=-Infinity,face
+    for(const cell of cells){
+      const {index,buffer,probe}=patchIndex(cell)
+      probe[9]=probe[10]=x;probe[11]=probe[12]=z
+      for(const id of candidates(probe,index,buffer)){
+        const t=index.triangles[id],y=sample(t,x,z)
+        if(y>height&&y<=ceiling){height=y;face=t}
+      }
+    }
+    return {height,face}
+  }
+  return (x,z,ceiling=Infinity)=>{
+    const {height,face:t}=hit(x,z,ceiling)
+    if(!t)return null
+    const a=t[3]-t[0],b=t[4]-t[1],c=t[5]-t[2]
+    const d=t[6]-t[0],e=t[7]-t[1],f=t[8]-t[2]
+    const n=[b*f-c*e,c*d-a*f,a*e-b*d],length=Math.hypot(...n)
+    const normal=n.map(v=>v/length),[nx,ny,nz]=normal
+    const flow=[nx*ny,ny*ny-1,nz*ny]
+    let cavity=0,rough=0
+    for(const [u,v] of [[.25,0],[-.25,0],[0,.25],[0,-.25]]){
+      const delta=hit(x+u,z+v,ceiling).height-height
+      const relief=delta*ny+nx*u+nz*v
+      cavity+=Math.min(.25,Math.max(0,relief))
+      rough+=Math.min(.25,Math.abs(relief))
+    }
+    return {height,normal,flow,cavity,wear:(1-rough)*Math.max(0,ny),
+      tideDistance:tide===null?null:height-tide}
+  }
 }

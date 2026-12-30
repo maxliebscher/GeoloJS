@@ -10,7 +10,7 @@ const forms=Object.entries(formations).flatMap(([kind,t])=>Object.keys(t.forms).
 const closed=a=>a.boundaryEdges+a.windingConflicts+a.degenerateTriangles===0&&a.signedVolume>0
 
 test('every form is closed, bounded and lighter at distance',()=>{
-  assert.equal(forms.length,28)
+  assert.equal(forms.length,30)
   for(const [kind,form] of forms) {
     let last=Infinity,box
     for(const lod of tiers) {
@@ -304,6 +304,41 @@ test('meltwater only fills enclosed pockets in the selected bench',()=>{
     for(let i=0;i<pool.positions.length;i+=3){
       assert.equal(pool.positions[i+1],level)
       assert.ok(pool.flow[i/3*2+1]>=0)
+    }
+  }
+})
+
+test('abrasion studies seat debris and sample the visible triangle at each tier',async()=>{
+  const {waterRocks}=await import('../src/index.js')
+  for(const place of ['coast','gorge']){
+    let last=Infinity
+    for(const lod of tiers){
+      const {site,sample,tide,slate}=waterRocks({place,lod})
+      assert.ok(site.metrics.triangles<last)
+      last=site.metrics.triangles
+      assert.ok(site.cells.length+Number(!!slate)<=5)
+      const debris=site.objects.filter(o=>o.id.startsWith('fall/'))
+      assert.ok(debris.length>=16)
+      for(const o of debris){
+        assert.ok(o.supports.some(p=>p.base==='shelf'))
+      }
+      assert.equal(sample(120,50),null)
+      const hit=sample(0,2)
+      assert.ok(hit.height>0)
+      assert.equal(hit.tideDistance,place==='coast'?hit.height-tide:null)
+      assert.ok(Math.abs(Math.hypot(...hit.normal)-1)<1e-6)
+      assert.ok(Math.abs(hit.flow.reduce((a,v,i)=>a+v*hit.normal[i],0))<1e-6)
+      assert.ok(hit.flow[1]<=1e-9)
+      for(const v of [hit.cavity,hit.wear])assert.ok(v>=0&&v<=1)
+      assert.ok(sample(0,2,hit.height-.01).height<hit.height)
+      const ray=new Ray(new Vector3(0,100,2),new Vector3(0,-1,0))
+      let top=-Infinity
+      const a=new Vector3(),b=new Vector3(),c=new Vector3(),q=new Vector3()
+      for(const {positions:p,indices:i} of site.cells)for(let k=0;k<i.length;k+=3){
+        if(ray.intersectTriangle(a.fromArray(p,3*i[k]),b.fromArray(p,3*i[k+1]),c.fromArray(p,3*i[k+2]),false,q))
+          top=Math.max(top,q.y)
+      }
+      assert.ok(Math.abs(top-hit.height)<1e-5)
     }
   }
 })
