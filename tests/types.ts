@@ -99,3 +99,5 @@ bank.bend.map(v=>v+bankMasks[0]+bankBounds[0])
 cliffLine({stations:[{toe:[0,0,0],crest:[0,2,0]}]})
 // @ts-expect-error Cliff materials use the cliff-line vocabulary.
 cliffLine({...bankOptions,kind:'granite'})
+if(processOf('tufa')==='porosity')formations.tufa.process.startsWith('porosity')
+if(formations.tufa.process==='porosity')reach.bed.rockPositions.slice(reach.bed.visibility.length+reach.bed.exposure.length)

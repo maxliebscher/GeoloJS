@@ -127,6 +127,8 @@ export interface FormationOptions {
   /** Tsingy: depth of the flutes and width of the joints. */
   rain?:number
 }
+/** tilt, roll and restOn seat loose formations. Fixed ones turn with yaw only.
+ * compile takes the tier from Input.lod; detailCap lowers it for one object. */
 export interface PlacedFormation extends FormationOptions,Pick<Stone,'x'|'z'|'yaw'|'tilt'|'roll'|'embed'|'age'|'restOn'|'mask'|'apron'|'detailCap'> {id:string; loose?:boolean}
 export interface FormationPart {start:number;count:number;vertex:number;vertices:number}
 export interface FormationShape extends Shape {
@@ -136,8 +138,8 @@ export interface FormationShape extends Shape {
   kind:FormationKind; form:FormationForm; rock:Rock; seed:number; lod:Tier; size:XYZ; bounds:Bounds; peak:XYZ; audit:Audit; triangles:number
 }
 export function formation(options?:FormationOptions):FormationShape
-export const formations:Record<FormationKind,{rock:Rock;materials?:Partial<Record<FormationForm,Rock>>;process:'cooling'|'shrinkage'|'erosion'|'rain';value:number;forms:Partial<Record<FormationForm,XYZ>>}>
-export function processOf(kind:FormationKind,form?:FormationForm):'cooling'|'shrinkage'|'growth'|'erosion'|'rain'
+export const formations:Record<FormationKind,{rock:Rock;materials?:Partial<Record<FormationForm,Rock>>;process:'cooling'|'shrinkage'|'erosion'|'rain'|'porosity';value:number;forms:Partial<Record<FormationForm,XYZ>>}>
+export function processOf(kind:FormationKind,form?:FormationForm):'cooling'|'shrinkage'|'growth'|'erosion'|'rain'|'porosity'
 export function columnWidth(cooling:number):number
 export const tsingyCrest:number
 export interface Water {line:XYZ[];up?:XYZ}
@@ -161,6 +163,7 @@ export interface Batch extends Shape {colors:Float32Array; normals:Float32Array;
 export interface OcclusionSettings {resolution?:number;directions?:number;radius?:number;groundY?:number|null}
 export function bakeOcclusion(data:Shape & {normals:Float32Array},settings?:OcclusionSettings):Float32Array
 export interface Cell extends Batch {material:Rock; key:string;visibility?:Float32Array;exposure?:Uint8Array;joints?:Float32Array;waterDistance?:Float32Array}
+/** Culls against height grids. With a terrain patch every triangle stays. */
 export function visibleIndices(cell:Cell,terrain:Terrain,options?:{clearance?:number}):Pick<Cell,'indices'|'ranges'> & {removedTriangles:number}
 export interface Fine {id:string; x:number; z:number; diameter:number; area:number; material:Rock; color:XYZ}
 export type Grain=Pick<Fine,'material'|'diameter'>
@@ -291,7 +294,7 @@ export interface GorgeRange extends Range {
 export interface GorgeSection {
   id:string; lod:Tier
   rock:Omit<Cell,'ranges'> & {ranges:GorgeRange[];rockPositions:Float32Array;masks:Uint8Array;visibility:Float32Array;exposure:Uint8Array}
-  bed:Surface & {masks:Uint8Array}
+  bed:Surface & {rockPositions:Float32Array;masks:Uint8Array;visibility:Float32Array;exposure:Uint8Array}
   /** Interleaved x, y, z, half width of the channel. */
   line:Float32Array
   placements:Placement[]

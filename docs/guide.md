@@ -101,7 +101,7 @@ The counts are for seed 42 and the default process values. Fast cooling makes mo
 - `compile` returns `colliders`, convex prisms with an XZ `footprint`, `bottom` and `top`. An arch has 16 prisms. Other formations have one per part. The prisms leave the tsingy passage free for a body of 0.3 m radius. They enclose undercuts, so use the mesh where a player should stand below a mushroom cap.
 - `contactFootprints` groups ground intersections by body on a fixed formation. A suspended column therefore has a collider but no ground imprint. Keep the two separate arch contacts when stamping the terrain. Use `footprint` for broad-phase checks.
 - `formations` lists the kinds, forms, default sizes and process values. `processOf(kind, form)` names the control. `columnWidth(cooling)` gives the mean column width in metres.
-- Formations stand in the ground by `root` metres, 0.7 by default. Concretions and tufa lie loose and settle like other stones. Set `loose` to choose.
+- Formations stand in the ground by `root` metres, 0.7 by default. Concretions and tufa lie loose and settle like other stones. Set `loose` to choose. `tilt`, `roll` and `restOn` seat loose formations only; a fixed one turns with `yaw`.
 - Each formation dimension must be positive and at most 32 m. The widest standard size is the 14 m mesa.
 - For a tufa cascade, use `restOn` to place a `ledge` across supporting pieces. Use `loose: false` and an `embed` for upright pillars. Pockets darken the vertex colors. The material uses the `weather` map to resolve fine pores.
 - `kind: 'drum'` on a piece makes a broken column segment. Set `pigment: [r, g, b]` on a piece to tint talus like its parent formation.
@@ -220,7 +220,7 @@ worker.cancel() // when leaving the site
 
 For a gradual switch, use `gorgeMorph(fine, coarse)` on two tiers of the same unedited section. The returned mesh has fine indices with samples projected onto the coarser rock. Interpolate positions, source coordinates, normals and shading attributes towards `fine.rock`, or reverse that interpolation before drawing the coarse indices. The reference viewer takes half a second and only allocates interpolation buffers for transitioning reaches. Your host supplies the clock.
 
-Keep one request in flight for incremental reuse. Superseding a running job cancels it, discards the worker cache and resolves the cancelled request to `null`. Ignore null results. Successive completed requests transfer only changed sections. Revisions must be safe integers.
+A worker holds one cache for gorges, one for cliff lines and one revision counter, so use one worker per run or channel. Keep one request in flight for incremental reuse. Superseding a running job cancels it, discards the worker cache and resolves the cancelled request to `null`. Ignore null results. Successive completed requests transfer only changed sections. Revisions must be safe integers.
 
 Run `npm run benchmark:gorge` to measure complete CPU builds and a one-reach edit. It reports the median of five builds, unique typed-array bytes, complete triangles and one rock plus one bed draw per reach before culling.
 
@@ -284,7 +284,7 @@ const cut = soilProfile({
     { type: 'chalk', thickness: .89 }
   ]
 })
-scene.add(mesh(cut, soilMaterial()))
+scene.add(mesh(cut, soilMaterial())) // WebGLRenderer
 
 // Seat a marker on the clay contact at the first sample past one metre.
 const i = cut.stations.findIndex(s => s >= 1)
@@ -432,7 +432,7 @@ Supply `terrain: { origin: [x,z], step: [dx,dz], rows }` with positive spacing a
 
 For an irregular surface, pass the terrain mesh as `terrain: { positions, indices }`, Y up, with one height per XZ position. Stones then rest on the faces you draw, including any ridge between their vertices. Typed arrays pass through the worker. Treat each triangle patch as immutable. To change it, pass a new patch object and replace the changed arrays. The terrain index and road cache use object identity. Each object reports `coverage`, the share of its footprint above supplied triangles. Below 1 the stone reaches past the border or over a hole, so send a wider patch. `heightAt` returns NaN there, and a stone with no ground at all raises a range error.
 
-Loose pieces settle vertically. The solver tests projected facet intersections, including edge crossings. `embed` controls terrain penetration in metres. Use `restOn: ['left','right']` after defining earlier supports. A capstone without an explicit tilt searches for a two-contact angle around its transverse axis. A slab resting on one previous piece searches for an angle touching both the piece and the ground. Place supports along its local X axis. Inspect the returned contacts if a span is unreachable. This is a geometric placement solver. It does not simulate friction, tipping or arbitrary rigid-body collisions. Explicit pieces may overlap unless the host specifies their support relationships or keeps them apart.
+Loose pieces settle vertically. The solver tests projected facet intersections, including edge crossings. `embed` controls terrain penetration in metres. Use `restOn: ['left','right']` after defining earlier supports. A capstone without an explicit tilt searches for a two-contact angle around its transverse axis. A slab resting on one previous piece searches for an angle touching both the piece and the ground. Place supports along its local X axis. Inspect the returned contacts if a span is unreachable. This is a geometric placement solver. It does not simulate friction, tipping or arbitrary rigid-body collisions. A piece that rests on an excluded support is left out with it. Explicit pieces may overlap unless the host specifies their support relationships or keeps them apart.
 
 Enable `mask` for a footprint with depth and apron. `sampleMask` returns positive depression in metres and a 0–1 gravel weight. The host chooses how to blend these into its terrain.
 
@@ -554,7 +554,7 @@ The module worker transfers typed arrays. A newer job terminates its predecessor
 
 `bakeOcclusion(cell, options)` can also be run separately on indexed geometry with normals. It approximates local sky visibility with deterministic directional depth maps, up to 64 directions and a maximum resolution of 512. The optional ground plane is horizontal. The bake only sees geometry supplied to it, so a host can merge neighboring cells before baking when continuity across their boundaries matters.
 
-The previous [procedural rocks and cliffs project](https://github.com/maxliebscher/threejs-procedural-rocks-cliffs) remains accessible through `geolojs/legacy/planner`, `geolojs/legacy/compiler`, `geolojs/legacy/field`, `geolojs/legacy/materials` and the original RefinementWorker. Pass `now: () => performance.now()` to request timing from the legacy synchronous compiler.
+The previous [procedural rocks and cliffs project](https://github.com/maxliebscher/threejs-procedural-rocks-cliffs) remains accessible through `geolojs/legacy/planner`, `geolojs/legacy/compiler`, `geolojs/legacy/field`, `geolojs/legacy/materials` and the original RefinementWorker. Pass `now: () => performance.now()` to request timing from the legacy synchronous compiler. `createLandscapingTriplanarMaterialsV5` loads `./assets/rock-materials/material-manifest.json` relative to the host page. The npm package does not include these files; serve a copy of `public/assets/rock-materials` from this repository.
 
 ## Reproducible checks
 

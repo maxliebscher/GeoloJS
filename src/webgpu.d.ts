@@ -23,6 +23,7 @@ export interface StoneMaterialOptions {
   faceScan?:boolean
   erosion?:(({heightMap:Texture;normalMap:Texture}|{normalHeight:Texture})&
     {tile?:number;strength?:number;stochastic?:boolean})|null
+  /** World height of the water. Wetness and moss need a `weather` map. */
   waterline?:number|null
   /** Signed metres above water: the vertex attribute, or your own TSL float node. */
   waterDistance?:boolean|Node<'float'>|null

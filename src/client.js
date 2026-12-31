@@ -7,10 +7,11 @@ export class GeologyWorker extends RefinementWorker {
     this.gorgeSections=new Map()
     this.epoch=0
   }
-  cliffLine(options,revision=0) {
+  // Without a revision these belong to the newest one seen.
+  cliffLine(options,revision=Math.max(0,this.revision)) {
     return this.build({revision,cliffLine:options})
   }
-  gorge(options,revision=0) {
+  gorge(options,revision=Math.max(0,this.revision)) {
     return this.build({revision,gorge:options})
   }
   cancel() {
