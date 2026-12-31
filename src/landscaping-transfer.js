@@ -55,6 +55,11 @@ export function hydrateLandscaping(THREE, result, materials) {
   }
   return {
     group, geometries: {main}, metrics: result.metrics,
-    dispose() { group.children.forEach(mesh => mesh.geometry.dispose()); }
+    dispose() {
+      group.children.forEach(mesh => {
+        mesh.geometry.dispose();
+        if (mesh.isInstancedMesh) mesh.dispose();
+      });
+    }
   };
 }

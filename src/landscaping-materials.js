@@ -35,7 +35,18 @@ export function addTriplanarProjection(material, { metresPerTile, normalStrength
     shader.uniforms.uStrataFreq = { value: 1 / 0.44 };
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vTriWorldPos;\nvarying vec3 vTriWorldNormal;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvTriWorldPos=(modelMatrix*vec4(transformed,1.0)).xyz;\nvTriWorldNormal=normalize(mat3(modelMatrix)*objectNormal);');
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+vec4 triPosition=vec4(transformed,1.0);
+vec3 triNormal=objectNormal;
+#ifdef USE_INSTANCING
+mat3 triInstance=mat3(instanceMatrix);
+// The same normal transform as Three uses for scaled instances.
+triNormal/=vec3(dot(triInstance[0],triInstance[0]),dot(triInstance[1],triInstance[1]),dot(triInstance[2],triInstance[2]));
+triNormal=triInstance*triNormal;
+triPosition=instanceMatrix*triPosition;
+#endif
+vTriWorldPos=(modelMatrix*triPosition).xyz;
+vTriWorldNormal=normalize(mat3(modelMatrix)*triNormal);`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\n${TRI_COMMON}`)
       .replace('#include <map_fragment>', `#ifdef USE_MAP

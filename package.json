@@ -13,7 +13,7 @@
     "dev": "vite --host 127.0.0.1 --port 8796 --strictPort",
     "build": "vite build",
     "preview": "vite preview --host 127.0.0.1 --port 8797",
-    "test": "node --test --test-concurrency=4 tests/topology-smoke.mjs tests/worker-regression.mjs tests/geolo.mjs tests/piece.mjs tests/outcrop.mjs tests/occlusion.mjs tests/reduction.mjs tests/fracture.mjs tests/buried.mjs tests/decimate.mjs tests/formations.mjs tests/arches.mjs tests/gorge.mjs tests/gorge-query.mjs tests/gorge-worker.mjs tests/rockfall.mjs tests/growth-sites.mjs tests/slate.mjs tests/soil.mjs tests/cliff-line.mjs tests/terrain.mjs tests/surfaces.mjs tests/study-url.mjs",
+    "test": "node --test --test-concurrency=4 tests/topology-smoke.mjs tests/worker-regression.mjs tests/geolo.mjs tests/piece.mjs tests/outcrop.mjs tests/occlusion.mjs tests/reduction.mjs tests/fracture.mjs tests/buried.mjs tests/decimate.mjs tests/formations.mjs tests/arches.mjs tests/gorge.mjs tests/gorge-query.mjs tests/gorge-worker.mjs tests/rockfall.mjs tests/growth-sites.mjs tests/slate.mjs tests/soil.mjs tests/cliff-line.mjs tests/terrain.mjs tests/surfaces.mjs tests/study-url.mjs tests/corrections.mjs",
     "test:build": "npm run build && node tests/production-smoke.mjs",
     "benchmark:worker": "node tests/worker-benchmark.mjs",
     "benchmark:creek": "node tools/creek.mjs",

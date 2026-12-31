@@ -118,7 +118,7 @@ export function stoneMaterial(rock,{
   // Bank and moisture read one signed height above the water. A stage node
   // raises or lowers a whole stream without touching the geometry.
   const above=waterDistance?(waterDistance===true?attribute('waterDistance','float'):waterDistance).sub(waterStage):
-    waterline===null?null:world.y.sub(waterline)
+    waterline===null?null:world.y.sub(waterline).sub(waterStage)
   const y=elbe?p.y.sub(p.x.mul(.045)).add(p.z.mul(.023))
     .add(p.x.mul(1.7).sub(p.z.mul(.51)).sin().mul(.037))
     .add(p.x.mul(3.9).add(p.z.mul(.93)).sin().mul(.011)):rock==='sandstone'?bedding:p.y

@@ -6,4 +6,5 @@ export function gravelCoverage(fines:Fine[],options:{origin:XZ;span:XZ;resolutio
 export function gravelTexture(fines:Grain[],options?:GravelOptions):DataTexture
 export function gravelMaps(fines:Grain[]|ReturnType<typeof gravelData>,options?:GravelOptions):{map:DataTexture;normalMap:DataTexture}
 export function addTriplanarProjection(material:MeshStandardMaterial,options:{metresPerTile:number;normalStrength?:number;strata?:number}):MeshStandardMaterial
+/** Shader patch for WebGLRenderer. WebGPURenderer draws the vertex colors only. */
 export function soilMaterial():MeshStandardMaterial

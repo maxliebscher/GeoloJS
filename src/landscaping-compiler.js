@@ -443,6 +443,15 @@ function buildGroundBand(THREE, plan, heightAt, material) {
         indices.push(inner + i, outer + i, inner + next, inner + next, outer + i, outer + next);
       }
     }
+    // An outline with positive signed XZ area winds these triangles downward.
+    let turn = 0;
+    pts.forEach((p, i) => {
+      const q = pts[(i + 1) % pts.length];
+      turn += p.x * q.z - q.x * p.z;
+    });
+    if (turn > 0) for (let i = 0; i < indices.length; i += 3) {
+      [indices[i + 1], indices[i + 2]] = [indices[i + 2], indices[i + 1]];
+    }
   } else if (band.samples?.length >= 2) {
     band.samples.forEach(s => {
       positions.push(
@@ -452,7 +461,7 @@ function buildGroundBand(THREE, plan, heightAt, material) {
     });
     for (let i = 0; i < band.samples.length - 1; i += 1) {
       const a = i * 2;
-      indices.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
+      indices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
     }
   } else return null;
   const geometry = new THREE.BufferGeometry();
@@ -584,7 +593,7 @@ export function compileLandscapingV10(THREE, plan, options = {}) {
       talusMesh.userData.members = talusMembers;
       group.add(talusMesh);
       geometries.push(talusGeometry);
-      disposables.push(talusGeometry);
+      disposables.push(talusGeometry, talusMesh);
       instances = talusMembers.length;
     }
     if (options.groundMaterial) {

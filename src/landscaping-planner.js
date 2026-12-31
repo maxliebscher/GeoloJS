@@ -48,7 +48,7 @@ function buildArc(points, closed = false) {
 }
 
 function sampleArc(arc, distance) {
-  if (!arc.points.length) return { x: 0, z: 0, tangentX: 1, tangentZ: 0, normalX: 0, normalZ: 1, fraction: 0 };
+  if (!arc.points.length) return { x: 0, z: 0, tangentX: 1, tangentZ: 0, normalX: 0, normalZ: 1, fraction: 0, distance: 0 };
   const wanted = arc.closed && arc.total > 0
     ? ((distance % arc.total) + arc.total) % arc.total
     : clamp(distance, 0, arc.total);
@@ -109,17 +109,21 @@ export function normalizeLandscapingSettings(settings = {}) {
     ? 'rockfield'
     : settings.preset;
   const preset = LANDSCAPING_PRESETS[legacyPreset] ? legacyPreset : 'rockfield';
+  // Zero is a setting. Only a missing or unreadable value takes the default.
+  const number = (value, fallback) =>
+    value === undefined || value === null || value === '' || Number.isNaN(Number(value)) ? fallback : Number(value);
   return {
     preset,
+    ...(settings.singleRock === true ? { singleRock: true } : {}),
     mode: settings.mode === 'brush' ? 'brush' : 'spline',
-    widthM: clamp(Number(settings.widthM) || 4.2, 1.2, 9),
-    density: clamp(Number(settings.density) || 0.72, 0.18, 1.4),
-    scale: clamp(Number(settings.scale) || 1, 0.5, 1.8),
-    embedding: clamp(Number(settings.embedding) || 0.48, 0.14, 0.69),
-    variation: clamp(Number(settings.variation) || 0.48, 0, 0.9),
+    widthM: clamp(number(settings.widthM, 4.2), 1.2, 9),
+    density: clamp(number(settings.density, 0.72), 0.18, 1.4),
+    scale: clamp(number(settings.scale, 1), 0.5, 1.8),
+    embedding: clamp(number(settings.embedding, 0.48), 0.14, 0.69),
+    variation: clamp(number(settings.variation, 0.48), 0, 0.9),
     side: settings.side === 'left' ? 'left' : settings.side === 'right' ? 'right' : 'both',
-    terrainBlend: clamp(Number(settings.terrainBlend) || 0.72, 0, 1),
-    cliffHeightM: clamp(Number(settings.cliffHeightM) || 1.65, 0.55, 4.5),
+    terrainBlend: clamp(number(settings.terrainBlend, 0.72), 0, 1),
+    cliffHeightM: clamp(number(settings.cliffHeightM, 1.65), 0.55, 4.5),
     cliffBody: settings.cliffBody === 'ridge' ? 'ridge' : 'edge',
     quality: settings.quality === 'high' ? 'high' : settings.quality === 'low' ? 'low' : 'standard',
     seed: Math.max(1, Math.round(Number(settings.seed) || 7))
@@ -600,6 +604,8 @@ export function createSplineTerrainModifier(centerline, {
   blend = 0.72
 } = {}) {
   const arc = buildArc(centerline, closed);
+  // No path, no step in the ground.
+  if (!arc.points.length) return () => 0;
   const sign = side === 'right' ? -1 : 1;
   const samples = [];
   const count = Math.max(2, Math.ceil(arc.total / 0.22));
