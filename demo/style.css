@@ -20,8 +20,9 @@ header{
 .primary,.brand,nav,.quality,.actions,#camera,.selection,.palette,.parameters,.mode,.hint,.links,
 label,button,a{display:flex;align-items:center}
 .primary{grid-area:primary;gap:20px;padding-left:var(--pad)}
-.brand{font-size:19px;font-weight:700;letter-spacing:-.8px;gap:8px}
-.brand svg,#export,#try-slab,#copy{color:var(--accent)}
+.brand{font-size:19px;font-weight:700;letter-spacing:-.8px;gap:8px;flex:none;padding:0 4px;margin-left:-4px}
+.brand .github{width:15px;height:15px;color:var(--muted)}
+.brand svg:first-child,#export,#try-slab,#copy{color:var(--accent)}
 .short{display:none}
 button,a,select{
   appearance:none;font:600 13px/1.2 "Segoe UI",Arial,sans-serif;color:inherit;
@@ -41,8 +42,6 @@ nav [aria-pressed=true]:after{content:"";position:absolute;inset:auto 8px 0;heig
 .actions{grid-area:actions;gap:1px}
 .quality,.actions{border-left:1px solid var(--line);margin-left:var(--gap);padding-left:var(--gap)}
 .actions button{color:#d9e1df}
-.actions a{color:var(--muted);font-size:12px;gap:3px}
-a svg{width:13px;height:13px}
 #move[aria-pressed=false] path+path,#move[aria-pressed=true] path:first-child{display:none}
 #move[aria-pressed=true],header:has(#title:popover-open) #info,#try-slab{background:#ffbb8617;color:var(--accent)}
 #move span{min-width:4ch}
@@ -119,7 +118,7 @@ p{margin:0;color:#d3d9d9;line-height:1.45}
   header{--gap:9px}
   .primary{gap:12px}
   nav button{padding-inline:7px}
-  .actions button,.actions a{padding-inline:7px}
+  .actions button{padding-inline:7px}
 }
 @media(max-width:1579px){
   #reset span,#turn span{display:none}
@@ -137,7 +136,6 @@ p{margin:0;color:#d3d9d9;line-height:1.45}
   header>#stats{display:none}
   header{grid-template-columns:auto auto 1fr;grid-template-areas:"primary quality actions" "selection selection selection"}
   .actions{margin-right:var(--pad)}
-  .actions a{margin-left:auto}
 }
 @media(max-width:1380px){
   #kinds .long{display:none}#kinds .short{display:inline}
@@ -145,16 +143,14 @@ p{margin:0;color:#d3d9d9;line-height:1.45}
 }
 @media(max-width:1160px){
   .brand{font-size:17px}
-  .brand svg{width:22px}
+  .brand svg:first-child{width:22px}
   nav button{padding-inline:6px}
-  #move span,#number,.actions a svg{display:none}
-  .actions a{padding-inline:4px}
+  #move span,#number{display:none}
   #process span,#refit span{display:none}
 }
 @media(max-width:1050px){
   .long{display:none}.short{display:inline}
   .primary{gap:9px}
-  .actions a{display:none}
   .parameters{gap:4px}
   .label{margin-right:4px}
   #backdrop,#terrain,#finish{margin-left:1px}
@@ -164,7 +160,7 @@ p{margin:0;color:#d3d9d9;line-height:1.45}
   header{--gap:6px}
   #process,#refit{gap:4px}
   #process input,#refit input{width:76px}
-  .brand span,#backdrop .label{display:none}
+  #backdrop .label{display:none}
   .actions button{padding-inline:6px}
   .palette i{width:12px;height:12px}
   .parameters{border:0;padding:0}
@@ -317,13 +313,13 @@ p{margin:0;color:#d3d9d9;line-height:1.45}
   #turn span,#reset span{display:none}
 }
 @media(max-width:1579px){
-  .actions button,.actions a{padding-inline:6px}
-  #move span,#number,.actions a svg{display:none}
+  .actions button{padding-inline:6px}
+  #move span,#number{display:none}
   .primary{gap:12px}
   nav button{padding-inline:6px}
 }
 @media(max-width:1579px){
-  .actions a,#info span{display:none}
+  #info span{display:none}
   .actions{justify-content:flex-end}
   .quality{margin-left:auto}
   header{grid-template-columns:1fr auto auto}
@@ -339,13 +335,13 @@ p{margin:0;color:#d3d9d9;line-height:1.45}
 @media(max-width:1030px){
   nav{gap:0}nav button{padding-inline:5px}
   #browse-rail #browse{padding-inline:5px;gap:4px}
-  #seed .more,.brand span{display:none}
+  #seed .more{display:none}
   .primary{gap:7px}
   .quality,.actions{gap:0}
   #wear input,#level input{width:80px}
 }
 @media(max-width:930px){
-  #browse svg,.brand{display:none}
+  #browse svg{display:none}
   .actions button{padding-inline:5px}
   #browse-rail button{min-width:29px}
   #wear,#level{flex-direction:column;gap:1px;font-size:11px}
@@ -354,14 +350,15 @@ p{margin:0;color:#d3d9d9;line-height:1.45}
 @media(max-width:915px){
   #kinds button{padding-inline:4px}
 }
-@media(max-width:825px){
+@media(max-width:1180px){
   :root{--pad:8px}
-  header{--height:111px;--row:36px;grid-template-columns:1fr auto auto;grid-template-areas:"browse quality actions" "nav nav nav" "selection selection selection"}
+  header{--height:111px;--row:36px;grid-template-columns:auto 1fr auto auto;grid-template-areas:"brand browse quality actions" "nav nav nav nav" "selection selection selection selection"}
   .primary{display:contents}
-  #browse-rail{justify-self:start;margin-left:var(--pad)}
+  .brand{grid-area:brand;justify-self:start;margin-left:calc(var(--pad) - 4px);font-size:17px}
+  #browse-rail{justify-self:start;margin-left:14px}
   #browse-rail #browse{gap:6px;padding-inline:8px}
   #browse svg,#ordinal,#move span,#info span,#seed .more,.palette i{display:inline}
-  nav{grid-area:nav;justify-content:space-between;margin-inline:var(--pad)}
+  nav{grid-area:nav;justify-content:flex-start;gap:clamp(0px,1.4vw,14px);margin-inline:var(--pad)}
   nav .long{display:inline}nav .short{display:none}
   nav button{padding-inline:4px;font-size:11.5px}
   .quality,.actions{border:0;margin:0;padding:0;gap:3px}
@@ -379,7 +376,10 @@ p{margin:0;color:#d3d9d9;line-height:1.45}
 }
 @media(max-width:700px){
   :root{--pad:6px}
-  header{--height:149px;grid-template-columns:auto 1fr auto;grid-template-areas:"browse quality actions" "nav nav nav" "palette palette palette" "parameters parameters mode"}
+  header{--height:181px;grid-template-columns:auto 1fr auto;grid-template-areas:"brand brand actions" "browse quality quality" "nav nav nav" "palette palette palette" "parameters parameters mode"}
+  #browse-rail{margin-left:var(--pad)}
+  nav{justify-content:space-between}
+  .quality{margin-right:var(--pad)}
   .selection{display:contents}
   .palette,.parameters,.mode{height:38px;background:var(--bar)}
   .palette{padding-inline:var(--pad);justify-content:space-between;border-top:1px solid var(--line)}
@@ -510,10 +510,8 @@ p{margin:0;color:#d3d9d9;line-height:1.45}
 #walk input{width:clamp(105px,11vw,194px)}
 [data-scene=gorge] canvas{cursor:grab}
 [data-scene=gorge] canvas:active{cursor:grabbing}
-@media(min-width:826px) and (max-width:1850px){nav button{padding-inline:6px}}
-@media(min-width:826px) and (max-width:1350px){nav .long{display:none}nav .short{display:inline}}
-@media(min-width:826px) and (max-width:1060px){nav button{font-size:11.5px;padding-inline:4px}}
-@media(min-width:826px) and (max-width:960px){nav button{font-size:11px;padding-inline:3px}#browse-rail #browse{padding-inline:3px}}
+@media(min-width:1181px) and (max-width:1850px){nav button{padding-inline:6px}}
+@media(min-width:1181px) and (max-width:1350px){nav .long{display:none}nav .short{display:inline}}
 @media(min-width:701px) and (max-width:920px){
   #gorges button,#collapse button{padding-inline:4px}
   #collapse,#walk{gap:1px}#walk{margin-left:0}#walk input{width:78px}
@@ -549,15 +547,7 @@ p{margin:0;color:#d3d9d9;line-height:1.45}
 @media(max-width:890px){#collapse svg{display:none}}
 
 @media(min-width:1580px) and (max-width:1819px){
-  #ordinal,.actions a,#info span,#move span{display:none}
-}
-@media(min-width:826px) and (max-width:1140px){
-  #seed .more,.brand span{display:none}
-  .primary{gap:7px}
-}
-@media(min-width:826px) and (max-width:990px){
-  .brand,#random svg{display:none}
-  #browse-rail #random{padding-inline:6px}
+  #ordinal,#info span,#move span{display:none}
 }
 @media(max-width:795px){
   #ordinal{display:none}
@@ -595,7 +585,6 @@ p{margin:0;color:#d3d9d9;line-height:1.45}
 #tour-end:hover{background:#ffbb8628}
 #tour-end svg{width:15px}
 @media(max-width:1210px){
-  .touring .brand span{display:none}
   #tour-stop{display:block}
   #tour-place,#tour-note{display:block}
   #tour-place{font-size:14px}
@@ -603,11 +592,11 @@ p{margin:0;color:#d3d9d9;line-height:1.45}
 }
 @media(max-width:895px){
   .touring header{--height:63px}
-  .touring .brand{display:none}
+  .touring .brand{margin-left:0}
 }
 @media(max-width:710px){
   .touring header{--height:auto}
-  .touring .primary{display:grid;grid-template-columns:1fr auto;grid-template-areas:"browse exit" "place place";gap:5px 8px;padding:6px 11px 9px}
+  .touring .primary{display:grid;grid-template-columns:1fr auto;grid-template-areas:"browse exit" "place brand";gap:5px 8px;padding:6px 11px 9px}
   .touring #browse-rail{display:flex;justify-self:start}
   #tour-stop{grid-area:place}
   #tour-end{grid-area:exit;height:34px}
