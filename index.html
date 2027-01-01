@@ -10,9 +10,10 @@
 <script>if(new URLSearchParams(location.search).has('clean'))document.body.classList.add('clean')</script>
 <header>
   <div class="primary">
-    <div class="brand"><svg width="26" height="24" viewBox="0 0 35 31" fill="currentColor" aria-hidden="true"><path d="M1 18 13 3 26 1 32 9 19 10Z M1 21 20 13 32 12 34 17 20 19 4 26Z M5 29 21 22 34 20 30 27 17 30Z"/></svg><span>GeoloJS</span></div>
+    <a class="brand" href="https://github.com/maxliebscher/GeoloJS" title="GeoloJS on GitHub" aria-label="GeoloJS on GitHub"><svg width="26" height="24" viewBox="0 0 35 31" fill="currentColor" aria-hidden="true"><path d="M1 18 13 3 26 1 32 9 19 10Z M1 21 20 13 32 12 34 17 20 19 4 26Z M5 29 21 22 34 20 30 27 17 30Z"/></svg><span>GeoloJS</span><svg class="github" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21c-4.4 1.4-4.4-2.2-6.2-2.7M15.2 22v-3.5c0-1 .1-1.6-.5-2.3 3.3-.4 6.6-1.7 6.6-7.3 0-1.6-.5-2.8-1.4-3.8.2-.6.5-2.1-.2-3.8 0 0-1.2-.4-4 1.5a15 15 0 0 0-7.4 0C5.5.9 4.3 1.3 4.3 1.3c-.7 1.7-.4 3.2-.2 3.8-.9 1-1.4 2.2-1.4 3.8 0 5.6 3.3 6.9 6.6 7.3-.6.7-.5 1.3-.5 2.3V22"/></svg></a>
     <div id="browse-rail" role="group" aria-label="Browse examples">
       <button id="previous" aria-label="Previous example" aria-keyshortcuts="ArrowLeft"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button>
+      <button id="next" aria-label="Next example" aria-keyshortcuts="ArrowRight"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
       <button id="browse" popovertarget="gallery" aria-label="Browse all examples" aria-describedby="browse-status">
         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
         <span>Browse</span><span id="ordinal" aria-hidden="true"></span>
@@ -21,7 +22,6 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4v16l13-8Z"/><path d="M8 5v14m8-14v14"/></svg>
         <span>Pause</span>
       </button>
-      <button id="next" aria-label="Next example" aria-keyshortcuts="ArrowRight"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
       <span id="tour-count" hidden></span>
       <button id="random" title="Random scene and seed (R) · Go Back to return" aria-label="Random scene" aria-keyshortcuts="R">
         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><path stroke-width="3" d="M8 8h.01M16 8h.01M12 12h.01M8 16h.01M16 16h.01"/></svg>
@@ -58,7 +58,6 @@
       <button id="turn" hidden title="See the other side of the cut" aria-label="Flip cross-section"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h18l-4-4M21 16H3l4 4"/></svg><span>Flip</span></button>
     </div>
     <button id="info" popovertarget="title" title="How to explore this scene" aria-label="Help and scene information"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.3 9a2.8 2.8 0 1 1 4.7 2c-1.2 1-2 1.1-2 2.5m0 3.2v.1"/></svg><span>Help</span></button>
-    <a href="https://github.com/maxliebscher/GeoloJS" aria-label="GeoloJS on GitHub">GitHub <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
   </div>
   <div id="stats" title="Triangle count and draw calls for the rocks, renderer and scene build time" aria-live="polite"></div>
   <div class="selection">
@@ -154,7 +153,7 @@
         <dt>Detail</dt><dd id="detail-tip"></dd>
       </dl>
     </div>
-    <div class="links"><button id="copy"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 5V3H4v13h1"/></svg><span aria-live="polite">Copy scene link</span></button><a href="https://github.com/maxliebscher/GeoloJS">GitHub ↗</a></div>
+    <div class="links"><button id="copy"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 5V3H4v13h1"/></svg><span aria-live="polite">Copy scene link</span></button></div>
     <input id="share-url" aria-label="Scene link to copy" readonly hidden>
   </section>
 </header>

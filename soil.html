@@ -6,9 +6,11 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23ae4b2c' d='M1 17 13 3 26 1 32 9 19 10ZM1 20 20 13 31 12 32 17 4 26ZM5 29 22 22 32 20 29 28 17 31Z'/%3E%3C/svg%3E">
 <style>
   body {margin:0;background:#e6e5dc}
-  select {position:absolute;left:.5rem;top:.4rem;padding:.25rem;font:16px system-ui}
+  select {position:absolute;right:.9rem;top:max(14px,env(safe-area-inset-top));padding:.25rem;font:16px system-ui}
   canvas {display:block}
+  .source{position:fixed;z-index:2;top:max(14px,env(safe-area-inset-top));left:max(14px,env(safe-area-inset-left));display:flex;align-items:center;gap:7px;padding:7px 12px;border-radius:20px;background:#f4f3ecd9;color:#22282a;font:600 14px/1.3 system-ui;text-decoration:none}.source:hover{text-decoration:underline;text-underline-offset:4px}.source:focus-visible{outline:2px solid #ae4b2c;outline-offset:2px}
 </style>
+<a class="source" href="https://github.com/maxliebscher/GeoloJS" title="GeoloJS on GitHub" aria-label="GeoloJS on GitHub">GeoloJS<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" width="16" height="16"><path d="M9 21c-4.4 1.4-4.4-2.2-6.2-2.7M15.2 22v-3.5c0-1 .1-1.6-.5-2.3 3.3-.4 6.6-1.7 6.6-7.3 0-1.6-.5-2.8-1.4-3.8.2-.6.5-2.1-.2-3.8 0 0-1.2-.4-4 1.5a15 15 0 0 0-7.4 0C5.5.9 4.3 1.3 4.3 1.3c-.7 1.7-.4 3.2-.2 3.8-.9 1-1.4 2.2-1.4 3.8 0 5.6 3.3 6.9 6.6 7.3-.6.7-.5 1.3-.5 2.3V22"/></svg></a>
 <select aria-label="Profile">
   <option value="loessOverGravel">Loess over gravel</option>
   <option value="clayOverChalk">Clay over chalk</option>
