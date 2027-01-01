@@ -233,7 +233,7 @@ The [guide](docs/guide.md) covers every option, from process values and fracture
 
 ## Run locally
 
-Use Node.js 24 and run `npm ci` followed by `npm run dev`. Open [the local demo](http://127.0.0.1:8796/). Drag to rotate and scroll or pinch to zoom. **Reset** recenters the camera and **Tour** starts a short camera move. The example pauses when idle and caps motion at 60 fps. Use `?gl` to force WebGL 2, `?raw` for rock vertex colors or `?synthetic` to omit both optional scans. Start on a [shelf](https://maxliebscher.github.io/GeoloJS/?form=shelf), [cut pillar](https://maxliebscher.github.io/GeoloJS/?form=pillar&view=cut), [specimen group](https://maxliebscher.github.io/GeoloJS/?view=stones) or [measured field edge](https://maxliebscher.github.io/GeoloJS/?view=field). The parameters `rock`, `seed`, `lod` and `slope` also accept the values used by the example.
+Use Node.js 24 and run `npm ci` followed by `npm run dev`. Open the address printed by Vite. Drag to rotate and scroll or pinch to zoom. **Reset** recenters the camera and **Tour** starts a short camera move. The example pauses when idle and caps motion at 60 fps. Use `?gl` to force WebGL 2, `?raw` for rock vertex colors or `?synthetic` to omit both optional scans. Start on a [shelf](https://maxliebscher.github.io/GeoloJS/?form=shelf), [cut pillar](https://maxliebscher.github.io/GeoloJS/?form=pillar&view=cut), [specimen group](https://maxliebscher.github.io/GeoloJS/?view=stones) or [measured field edge](https://maxliebscher.github.io/GeoloJS/?view=field). The parameters `rock`, `seed`, `lod` and `slope` also accept the values used by the example.
 
 To install your own build, run `npm pack` here, then install the resulting tarball in the consuming project with `npm install /path/to/geolojs-0.10.0.tgz`. Install `three@0.185.0` for the adapters. The core imports no renderer and has no clock, camera, editor, network requests or animation loop.
 
@@ -241,4 +241,4 @@ Run `npm run film` to render the original 31-second launch trailer from the demo
 
 ## Sources and license
 
-The forms are procedural interpretations. Field references guide their shapes. The package contains no private survey data, photographs or scan meshes. [THIRD_PARTY.md](THIRD_PARTY.md) lists the papers behind them and the optional surface maps in the demo. GeoloJS is [MIT licensed](LICENSE).
+The forms are procedural interpretations. Field references guide their shapes. The package contains no survey data, photographs or scan meshes. [THIRD_PARTY.md](THIRD_PARTY.md) lists the papers behind them and the optional surface maps in the demo. GeoloJS is [MIT licensed](LICENSE).
