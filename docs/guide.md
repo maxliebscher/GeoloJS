@@ -143,19 +143,19 @@ Use `rock.colliders` for coarse physics. The single `collision` box and `footpri
 
 The lower tiers retain subsets of the original ring samples, including all six local bounds, the summit and the angular boundaries of each collider. Read `formation(...).peak` in local coordinates and `rock.peak` in world coordinates after placement. Run `npm run benchmark:formations -- arch` to check five seeds at three erosion settings per tier. The tests sweep a 0.3 m radius, 1.95 m tall player through the stock collider layouts and check the demo camera path against the actual mesh.
 
-For a single gate, `compile` returns the following rock buffers. Each time is the median of seven synchronous runs on Node.js 24.14.0 after a warm-up, using seed 42, id `gate` and the default erosion. Optional occlusion, traces, debris, contact metadata and rendering are excluded from the byte counts.
+For a single gate, `compile` returns the following rock buffers with seed 42, id `gate` and default erosion. The byte counts exclude optional occlusion, traces, debris, contact metadata and rendering.
 
-| Tier | CPU median | Rock triangles | Buffer bytes | Rock draws |
-| --- | ---: | ---: | ---: | ---: |
-| Near | 57.5 ms | 24,768 | 743,136 | 1 |
-| Mid | 17.3 ms | 6,240 | 187,296 | 1 |
-| Far | 9.0 ms | 1,584 | 47,616 | 1 |
+| Tier | Rock triangles | Buffer bytes | Rock draws |
+| --- | ---: | ---: | ---: |
+| Near | 24,768 | 743,136 | 1 |
+| Mid | 6,240 | 187,296 | 1 |
+| Far | 1,584 | 47,616 | 1 |
 
 In the demo, **Tour** passes through the opening and around the far side. **Download 3D** includes the rock and fallen stones with vertex colors. The group node stores `extras.geolojs` with the recipe, material, collider prisms and contact outlines in metres. The vegetation, studio floor, water, scale pole and shader detail stay in the demo.
 
 ## Gorges and rockfall
 
-The [three study sites](../demo/gorges.js) are invented reaches. The Saxon site takes its scalloped hollows, worn ledges and dark surface crust from observations of Elbe sandstone near Gohrisch. The Alpine site borrows the narrow throat and inclined limestone beds of the [Breitachklamm](https://www.lfu.bayern.de/geologie/bayerns_schoenste_geotope/31/index.htm). The third site is a dry red sandstone wash. No private scan mesh or image is needed to generate them.
+The [three study sites](../demo/gorges.js) are invented reaches. The Saxon site takes its scalloped hollows, worn ledges and dark surface crust from observations of Elbe sandstone near Gohrisch. The Alpine site borrows the narrow throat and inclined limestone beds of the [Breitachklamm](https://www.lfu.bayern.de/geologie/bayerns_schoenste_geotope/31/index.htm). The third site is a dry red sandstone wash. These sites need no scan meshes or images.
 
 ```js
 import { createGorgeQuery, gorge } from 'geolojs'
@@ -232,7 +232,7 @@ For the 12 reaches of the Saxon example at seed 42, a uniform tier gives these b
 | Mid | 173.4 ms | 1,983,023 | 65,698 | 24 | 44,754 |
 | Far | 125.2 ms | 1,310,741 | 42,926 | 24 | 23,054 |
 
-These are synchronous generation times on a shared i9-11980HK running Node.js 24.20.0. Alternating one reach between near and mid took a median 25.1 ms in the same run. Use the worker to keep that work off the render thread.
+These are synchronous generation times on an i9-11980HK running Node.js 24.20.0. Alternating one reach between near and mid took a median 25.1 ms in the same run. Use the worker to keep that work off the render thread.
 
 The viewer starts with 45,486 exposed rock triangles at high detail. It combines the bed in one batch, culls distant reaches and refines the walls around the camera. Gravel, plants, reflections and water use separate draws.
 
@@ -294,7 +294,7 @@ marker.position.set(...clay.top[i])
 
 [Open Soil profiles](https://maxliebscher.github.io/GeoloJS/?view=soil). The example starts with **Light mesh** (`profile: 'game'`), using roughly 24, 47 and 91 mm sampling and fewer individual stones. **Full mesh** (`profile: 'full'`) retains the original density and remains the library default. Both expose the same horizon definitions and material contacts.
 
-[Open the standalone example locally](http://127.0.0.1:8796/soil.html). Choose a preset and orbit or zoom. Try `?preset=clayOverChalk&view=close` or change the view to `roots`, `toe`, `eye` or `far`. The console reports generation time, submitted triangles and calls per build.
+Run `npm run dev` and open `/soil.html` on the local server. Choose a preset and orbit or zoom. Try `?preset=clayOverChalk&view=close` or change the view to `roots`, `toe`, `eye` or `far`. The console reports generation time, submitted triangles and calls per build.
 
 - Pass a two-point XZ line or points sampled along a curve. The exposed side lies to the right as seen from above (+Z along +X). Set `closed: true` for the inside of a pit. Either winding works. Sampling starts at the first point and follows positive signed area in XZ around a pit. The floor, backfill and surrounding ground belong to the host. Leave space for up to .38 m of debris and avoid tight folds or self-crossing paths.
 - `top` is a Y coordinate (default 0) or a function of distance, X and Z. Use local coordinates in metres and a continuous top around closed loops. The default `lod` is `near` (about 12 mm between samples), with `mid` (25 mm) and `far` (55 mm) for distance. Details are resampled per tier. A cut can contain up to 1.2 million wall grid samples before decoration.
@@ -360,7 +360,7 @@ All coordinates use local metres with Y up. Paths and polygons use [x, z]. Sizes
 - Set `segments` to a multiple of eight between 8 and 64 for a close-up stone. Six welded charts sample intersections of sloped joint planes. At the three tiers a chart uses `segments`, `segments / 2` or `segments / 4` divisions per edge, giving 12 times the squared division count in triangles per stone. Use this selectively for large, visible pieces.
 - `outcrop({ rock, seed, lod, cut, form })` returns connected bedrock, a crest landmark, metric lattice spacing, bounds and a topology audit. A vertical cut retains the positive-Z half at z = 0. Bedding continues across that face. All rock types support `wall`. Red sandstone also offers `shelf` and `pillar`. The reference wall is roughly 12 m wide.
 - Use `outcrop({ rock: 'gohrisch', form: 'alcove', profile: 'game' })` for a roughly four-metre high alcove. Its near, mid and far triangle targets are 8,960 / 3,584 / 1,216. The low Gohrisch `wall` targets 7,040 / 2,816 / 960. Use the same rock key for pieces, talus, gravel and the material. `elbeBed(x,y,z)` returns height relative to the gently dipping beds.
-- A positive `cliff.targetTriangles` requests a reduction pass. The default `quadric` mode collapses edges to existing vertices, checks local connectivity and face orientation, and protects the summit, cut plane and both sides of the break. Gohrisch runs a separate local rounding step after reduction. Set `reduction: 'midpoint'` for the earlier reducer. A budget can be exceeded to preserve topology. Zero disables reduction. The library defaults to `profile: 'full'` with a 63,000 triangle target for an uncut mid-tier wall.
+- A positive `cliff.targetTriangles` requests a reduction pass. The default `quadric` mode collapses edges to existing vertices, checks local connectivity and face orientation, and protects the summit, cut plane and both sides of the break. Gohrisch runs a separate local rounding step after reduction. Set `reduction: 'midpoint'` to collapse edges to their midpoints. A budget can be exceeded to preserve topology. Zero disables reduction. The library defaults to `profile: 'full'` with a 63,000 triangle target for an uncut mid-tier wall.
 - Supply `source: [x,y,z]` on a loose piece to preserve the original geological coordinates during placement. The source locates its centre before movement. Local `roll` around X precedes `tilt` around Z, followed by `yaw` in XZ and translation. Menhirs receive a quarter turn from their original horizontal orientation. The piece is generated separately from the wall. A source location does not subtract a matching volume from the wall.
 - `finish(shape, rock)` adds linear RGB colors, unit normals and material identity. `compile` combines these arrays into one indexed buffer per occupied XZ cell and rock type. By default the entire plan occupies one cell. Set `cellSize` in metres to subdivide. Cell membership follows the piece center.
 - `ranges` records each part's first index, index count, first vertex and vertex count. Positions, normals and colors are Float32 arrays. Indices use Uint16 or Uint32 according to the batch size. The byte count covers all returned mesh buffers and excludes object metadata, scratch space, textures and GPU overhead.
@@ -558,11 +558,11 @@ The previous [procedural rocks and cliffs project](https://github.com/maxliebsch
 
 ## Reproducible checks
 
-Run `npm run check` for geometry, worker parity, type checking, production bundling, package isolation and the [FELDEN field-edge benchmark](../demo/feldrain.json). Run `npm run benchmark` alone for fresh timings. Install Chromium with `npx playwright install chromium` and run `npm run qa` on a WebGPU-capable machine for the full check plus visual tests. `npm run test:visual` runs only the browser suite against a fresh build. The suite starts its own loopback server and saves captures in the ignored output directory.
+Run `npm run check` for geometry, worker parity, type checking, production bundling, package isolation and the [field-edge benchmark](../demo/feldrain.json). Run `npm run benchmark` alone for fresh timings. Install Chromium with `npx playwright install chromium` and run `npm run qa` on a WebGPU-capable machine for the full check plus visual tests. `npm run test:visual` runs only the browser suite against a fresh build. The suite starts its own loopback server and saves captures in the ignored output directory.
 
 The benchmark builds 73 stones from six runs, with a 5.84 m access gap. It checks level ground, the sampled slope, the supplied steep variant and an additional reverse-grade stress case. These two slopes add or subtract 0.32 × (z + 6) metres at each measured sample. The test measures 120 Fibonacci-sphere directions per stone, using both the outer support and the first radial surface crossing. The two measures distinguish unchanged extreme points from detail recessed into faces.
 
-One run of the measured slope on an i9-11980HK with Node.js 24.20.0 gave the following results. Timings depend on the machine and other running workloads.
+One run of the measured slope on an i9-11980HK with Node.js 24.20.0 gave the following results.
 
 | Tier | CPU median | Triangles | Buffer bytes | Rock draws | Radial p95 vs near |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -576,11 +576,6 @@ The browser suite follows 33 camera positions over the field edge, the exposed w
 
 Run `npm run benchmark:creek` after a production build. Add `-- --gpu` for WebGPU, or compare builds with `npm run benchmark:creek -- ../previous-build .`. Both directories need a built `dist`. Comparisons alternate the two builds over four 31-frame passes at 1280 × 720. The timing includes CPU submission, rendering, color conversion and a synchronous one-pixel readback. Geometry counts include the reflection pass and exclude the static shadow map update.
 
-One local Chromium comparison used the default surroundings of each version and the same camera path. The figures include the change of scenery. Use `--woodland` to keep the forest in both versions.
-
-| Default creek | Rock triangles | Submitted triangles | Draws | WebGL 2 median | WebGPU median |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| v0.2 woodland | 347,484 | 1,129,603 | 18 | 6.1 ms | 5.2 ms |
-| v0.3 graybox | 25,699 | 42,953 | 10 | 2.6 ms | 3.8 ms |
+Use `--woodland` to keep the forest in both builds so the comparison uses the same scenery.
 
 [MIT](../LICENSE) · Max Liebscher

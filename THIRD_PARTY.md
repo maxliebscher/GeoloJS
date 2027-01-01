@@ -36,7 +36,7 @@ The example uses the unmodified [height](https://dl.polyhaven.org/file/ph-assets
 
 ## Test data and reading
 
-The project-supplied FELDEN field-edge fixture contains local metric samples, six paths and an access rectangle. It has no georeferencing, proprietary models or game archives. The benchmark uses its original run parameters with an independent placement algorithm.
+The field-edge test data contains local metric samples, six paths and an access rectangle, without georeferencing.
 
 The following works informed design choices. No source code, models, images or footage from the presentations or papers are bundled.
 
@@ -50,7 +50,7 @@ The following works informed design choices. No source code, models, images or f
 - [Nonequilibrium scale selection mechanism for columnar jointing](https://doi.org/10.1073/pnas.0805132106), Goehring, Mahadevan and Morris, 2009, informed the link between cooling speed and column width. The width range is a chosen design value.
 - [Sandstone landforms shaped by negative feedback between stress and erosion](https://doi.org/10.1038/ngeo2209), Bruthans et al., 2014, and the [Bryce Canyon hoodoo page](https://www.nps.gov/brca/learn/nature/hoodoos.htm) informed the necks, caps and bed-dependent retreat of the hoodoos.
 - [Ultra-sharp pinnacles sculpted by natural convective dissolution](https://doi.org/10.1073/pnas.2001524117), Huang et al., 2020, informed the tsingy blades. Their crests are kept blunt for game meshes.
-- The place names describe visual references. The narrow, inclined walls of the [Breitachklamm](https://www.lfu.bayern.de/geologie/bayerns_schoenste_geotope/31/index.htm) informed the Alpine example. Observations of private rock scans, including sandstone near Gohrisch, informed the surface profiles and weathering. The station plans are invented. The generator and demo include no private scan geometry, textures or reference images.
+- The place names describe visual references. The narrow, inclined walls of the [Breitachklamm](https://www.lfu.bayern.de/geologie/bayerns_schoenste_geotope/31/index.htm) informed the Alpine example. Our own rock scans, including sandstone near Gohrisch, informed the surface profiles. The station plans are invented. The generator and demo include no geometry, textures or images from those scans.
 - [Practical Real-Time Hex-Tiling](https://jcgt.org/published/0011/03/05/) informed the optional triangular-lattice blend with shared height and normal offsets and explicit mip gradients.
 - [Stochastic Geomorphological Transport for Terrain Erosion Simulation](https://erosiv.studio/publications/stochastic-geomorphological-transport), McDonald and Cordonnier, SIGGRAPH 2026, shows how momentum affects fan spread. Our small single-pass runout heuristic uses the terrain slope, remaining kinetic head and a rolling loss. It does not simulate erosion or sediment exchange.
 - [The Technical Art of Uncharted 4](https://advances.realtimerendering.com/other/2016/naughty_dog/) and [The Technical Art of The Last of Us Part II](https://advances.realtimerendering.com/s2020/index.html) informed the treatment of wet surfaces, sheltered crevices and moss at different viewing distances.
