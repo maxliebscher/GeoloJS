@@ -3,6 +3,16 @@
   "version": "0.10.0",
   "description": "Procedural gorges, rockfalls, arches, riverbanks, cliffs, soil profiles and fractured stone for Three.js and headless geometry pipelines.",
   "license": "MIT",
+  "keywords": [
+    "three",
+    "threejs",
+    "webgpu",
+    "procedural",
+    "geology",
+    "rocks",
+    "terrain",
+    "geometry"
+  ],
   "repository": {
     "type": "git",
     "url": "git+https://github.com/maxliebscher/GeoloJS.git"
@@ -52,7 +62,8 @@
   },
   "files": [
     "src",
-    "THIRD_PARTY.md"
+    "THIRD_PARTY.md",
+    "docs/guide.md"
   ],
   "peerDependencies": {
     "three": ">=0.185.0 <0.189.0"
@@ -61,5 +72,8 @@
     "three": {
       "optional": true
     }
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }
